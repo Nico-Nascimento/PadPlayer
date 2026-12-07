@@ -54,3 +54,20 @@ e chama funções deles. Não há ViewModel, injeção de dependência nem banco
 - Textos da interface, comentários e commits em português. Os textos ficam direto no Compose.
 - Tema sempre escuro; use as cores de `MaterialTheme.colorScheme`, definidas em `ui/Theme.kt`.
 - Prefira soluções simples, sem dependências novas sem necessidade: o APK tem menos de 2 MB.
+
+## Próximos passos
+
+Remova cada item daqui quando estiver concluído.
+
+1. **Silêncio na troca de pad** (`PadEngine.switchTo`): se o próximo arquivo foi apagado ou está
+   corrompido, o pad atual faz fade-out mesmo assim. Só tirar o atual quando o novo estiver
+   pronto (`STATE_READY`); se der erro, manter o atual tocando e avisar.
+   Visto na leitura do código, ainda não reproduzido no celular.
+2. **Perda das listas** (`PlaylistStore.load`): se `playlists.json` não puder ser lido, o app abre
+   sem listas e a próxima alteração grava por cima do original. Guardar uma cópia do arquivo
+   antes de sobrescrever. Também visto só na leitura do código.
+3. **Primeiros testes automatizados**: cobrir os dois casos acima, as operações das listas
+   e a lógica de fade/crossfade.
+4. **Futuro, só quando for pedido: baixar áudio do YouTube em MP3**. Ideia: colar ou compartilhar
+   o link, mostrar o progresso e salvar em `Music/PadPlayer`, usando youtubedl-android
+   (yt-dlp + FFmpeg). O APK cresce dezenas de MB. Usar só com conteúdo próprio, livre ou autorizado.
