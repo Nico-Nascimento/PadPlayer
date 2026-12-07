@@ -27,19 +27,19 @@ jobs:
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Renomear APK
-        run: cp app/build/outputs/apk/release/app-release.apk PadPlayer.apk
+        run: cp app/build/outputs/apk/release/app-release.apk PlayerAll.apk
 
       - name: Guardar APK no build
         uses: actions/upload-artifact@v4
         with:
-          name: PadPlayer-apk
-          path: PadPlayer.apk
+          name: PlayerAll-apk
+          path: PlayerAll.apk
 
       - name: Publicar em Releases (fácil de baixar no celular)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Pad Player – versão ${{ github.run_number }}
-          body: Baixe o arquivo PadPlayer.apk abaixo e abra no celular para instalar.
-          files: PadPlayer.apk
+          name: PlayerAll – versão ${{ github.run_number }}
+          body: Baixe o arquivo PlayerAll.apk abaixo e abra no celular para instalar.
+          files: PlayerAll.apk
           make_latest: true

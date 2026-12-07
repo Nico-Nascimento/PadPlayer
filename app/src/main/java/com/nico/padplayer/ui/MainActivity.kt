@@ -52,14 +52,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.nico.padplayer.data.Library
 import com.nico.padplayer.data.Settings
-import com.nico.padplayer.player.PadEngine
+import com.nico.padplayer.player.PlayerEngine
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        PadEngine.init(this)
+        PlayerEngine.init(this)
 
         // "Manter tela ligada" (opcional, nas configurações)
         lifecycleScope.launch {
@@ -71,12 +71,12 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        setContent { PadTheme { PadApp() } }
+        setContent { AppTheme { PlayerApp() } }
     }
 
     override fun onResume() {
         super.onResume()
-        // Ao voltar pro app, procura de novo (pode ter baixado pads novos)
+        // Ao voltar pro app, procura de novo (pode ter baixado músicas novas)
         if (hasAudioPermission(this)) Library.refresh(this)
     }
 }
@@ -96,7 +96,7 @@ private fun requiredPermissions(): Array<String> =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PadApp() {
+fun PlayerApp() {
     val context = LocalContext.current
     var hasPermission by remember { mutableStateOf(hasAudioPermission(context)) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -116,7 +116,7 @@ fun PadApp() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Pad Player", fontWeight = FontWeight.SemiBold) },
+                title = { Text("PlayerAll", fontWeight = FontWeight.SemiBold) },
                 actions = {
                     IconButton(onClick = { if (hasPermission) Library.refresh(context) }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Procurar MP3 de novo")
@@ -163,7 +163,7 @@ private fun PermissionMessage(onRequest: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            "Para encontrar os pads (MP3) do seu celular, o app precisa da permissão de acesso a músicas e áudio.",
+            "Para encontrar as músicas (MP3) do seu celular, o app precisa da permissão de acesso a músicas e áudio.",
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

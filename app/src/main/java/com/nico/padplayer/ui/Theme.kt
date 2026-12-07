@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 // Tema escuro: confortável no palco/altar, com destaque dourado.
-private val PadColors = darkColorScheme(
+private val AppColors = darkColorScheme(
     primary = Color(0xFFE0B25C),
     onPrimary = Color(0xFF241A00),
     primaryContainer = Color(0xFF3A2F17),
@@ -27,6 +27,6 @@ private val PadColors = darkColorScheme(
 )
 
 @Composable
-fun PadTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = PadColors, content = content)
+fun AppTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = AppColors, content = content)
 }

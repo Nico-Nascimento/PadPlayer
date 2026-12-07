@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PadPlayer"
+rootProject.name = "PlayerAll"
 include(":app")

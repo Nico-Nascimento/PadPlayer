@@ -70,4 +70,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("androidx.media3:media3-exoplayer:1.4.1")
+
+    // Só para os testes no PC, não entram no APK
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

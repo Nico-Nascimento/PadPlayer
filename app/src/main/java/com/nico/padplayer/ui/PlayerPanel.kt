@@ -33,13 +33,14 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -47,33 +48,44 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nico.padplayer.data.Settings
 import com.nico.padplayer.data.formatDuration
-import com.nico.padplayer.player.PadEngine
+import com.nico.padplayer.player.PlayerEngine
 
 @Composable
 fun PlayerPanel(onOpenSettings: () -> Unit) {
-    val st by PadEngine.state.collectAsState()
+    val st by PlayerEngine.state.collectAsState()
     val colors = MaterialTheme.colorScheme
+
+    // Saindo em fade (pausando/parando) não dá para avançar sem um salto no som
+    val canSeek = st.current != null && st.durationMs > 0 && (st.isPlaying || !st.isFading)
+    // Posição (0 a 1) enquanto o dedo arrasta; a música só muda de posição ao soltar
+    var dragging by remember(st.current?.uri, canSeek) { mutableStateOf<Float?>(null) }
+    val shownMs = dragging?.let { (it * st.durationMs).toLong() } ?: st.positionMs
 
     Surface(color = colors.surfaceContainerHigh) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
         ) {
             // Nome + estado
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        st.current?.name ?: "Nenhum pad selecionado",
+                        st.current?.name ?: "Nenhuma música selecionada",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -87,7 +99,7 @@ fun PlayerPanel(onOpenSettings: () -> Unit) {
                         else -> "Pausado"
                     }
                     val time = if (st.current != null)
-                        " · ${formatDuration(st.positionMs)} / ${formatDuration(st.durationMs)}" else ""
+                        " · ${formatDuration(shownMs)} / ${formatDuration(st.durationMs)}" else ""
                     Text(
                         status + time,
                         style = MaterialTheme.typography.bodySmall,
@@ -97,18 +109,23 @@ fun PlayerPanel(onOpenSettings: () -> Unit) {
                 }
                 AssistChip(
                     onClick = onOpenSettings,
+                    modifier = Modifier.height(32.dp),
                     label = { Text("Fade ${fmtSec(st.fadeSeconds)}") },
                     colors = AssistChipDefaults.assistChipColors(labelColor = colors.primary),
                 )
             }
 
-            LinearProgressIndicator(
-                progress = {
-                    if (st.durationMs > 0) (st.positionMs.toFloat() / st.durationMs).coerceIn(0f, 1f) else 0f
+            // Posição: arrastar a bolinha avança ou volta na música
+            SlimSlider(
+                value = if (st.durationMs > 0) (shownMs.toFloat() / st.durationMs).coerceIn(0f, 1f) else 0f,
+                onValueChange = { dragging = it },
+                onValueChangeFinished = {
+                    dragging?.let { PlayerEngine.seekTo((it * st.durationMs).toLong()) }
+                    dragging = null
                 },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).height(3.dp),
-                color = colors.primary,
-                trackColor = colors.outline,
+                enabled = canSeek,
+                description = "Posição na música",
+                modifier = Modifier.fillMaxWidth(),
             )
 
             // Controles grandes
@@ -118,21 +135,21 @@ fun PlayerPanel(onOpenSettings: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 StopButton()
-                IconButton(onClick = { PadEngine.previous() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Default.SkipPrevious, "Anterior (com fade)", Modifier.size(34.dp))
+                IconButton(onClick = { PlayerEngine.previous() }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.SkipPrevious, "Anterior (com fade)", Modifier.size(30.dp))
                 }
                 FilledIconButton(
-                    onClick = { PadEngine.togglePlayPause() },
-                    modifier = Modifier.size(76.dp),
+                    onClick = { PlayerEngine.togglePlayPause() },
+                    modifier = Modifier.size(60.dp),
                 ) {
                     Icon(
                         if (st.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         if (st.isPlaying) "Pausar com fade" else "Tocar com fade",
-                        Modifier.size(44.dp),
+                        Modifier.size(36.dp),
                     )
                 }
-                IconButton(onClick = { PadEngine.next() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Default.SkipNext, "Próximo (com fade)", Modifier.size(34.dp))
+                IconButton(onClick = { PlayerEngine.next() }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.SkipNext, "Próximo (com fade)", Modifier.size(30.dp))
                 }
                 RepeatButton(st.repeatMode)
             }
@@ -144,9 +161,10 @@ fun PlayerPanel(onOpenSettings: () -> Unit) {
                     tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Slider(
+                SlimSlider(
                     value = st.volume,
-                    onValueChange = { PadEngine.setVolume(it) },
+                    onValueChange = { PlayerEngine.setVolume(it) },
+                    description = "Volume",
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
@@ -160,6 +178,48 @@ fun PlayerPanel(onOpenSettings: () -> Unit) {
     }
 }
 
+/** Barra fina com uma bolinha para arrastar; ocupa menos altura que o Slider padrão. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SlimSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    description: String,
+    modifier: Modifier = Modifier,
+    onValueChangeFinished: (() -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    val colors = MaterialTheme.colorScheme
+    val sliderColors = SliderDefaults.colors(inactiveTrackColor = colors.outline)
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+        enabled = enabled,
+        modifier = modifier.height(32.dp).semantics { contentDescription = description },
+        thumb = {
+            // A caixa mais alta que a bolinha aumenta a área de toque
+            Box(Modifier.size(width = 16.dp, height = 32.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(16.dp)
+                        .background(if (enabled) colors.primary else colors.onSurfaceVariant, CircleShape)
+                )
+            }
+        },
+        track = { state ->
+            SliderDefaults.Track(
+                sliderState = state,
+                modifier = Modifier.height(4.dp),
+                enabled = enabled,
+                colors = sliderColors,
+                drawStopIndicator = null,
+                thumbTrackGapSize = 0.dp,
+            )
+        },
+    )
+}
+
 /** Toque = parar com fade. Segurar = parar na hora. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -169,8 +229,8 @@ private fun StopButton() {
             .size(48.dp)
             .clip(CircleShape)
             .combinedClickable(
-                onClick = { PadEngine.stopWithFade() },
-                onLongClick = { PadEngine.stopNow() },
+                onClick = { PlayerEngine.stopWithFade() },
+                onLongClick = { PlayerEngine.stopNow() },
                 onClickLabel = "Parar com fade",
                 onLongClickLabel = "Parar imediatamente",
             ),
@@ -181,24 +241,24 @@ private fun StopButton() {
 }
 
 @Composable
-private fun RepeatButton(mode: PadEngine.RepeatMode) {
+private fun RepeatButton(mode: PlayerEngine.RepeatMode) {
     val colors = MaterialTheme.colorScheme
     Box(
         Modifier
             .size(48.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (mode == PadEngine.RepeatMode.OFF) colors.surfaceContainerHigh else colors.primaryContainer),
+            .background(if (mode == PlayerEngine.RepeatMode.OFF) colors.surfaceContainerHigh else colors.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
-        IconButton(onClick = { PadEngine.cycleRepeatMode() }) {
+        IconButton(onClick = { PlayerEngine.cycleRepeatMode() }) {
             Icon(
                 when (mode) {
-                    PadEngine.RepeatMode.ONE -> Icons.Default.RepeatOne
-                    PadEngine.RepeatMode.LIST -> Icons.Default.Repeat
-                    PadEngine.RepeatMode.OFF -> Icons.AutoMirrored.Filled.ArrowForward
+                    PlayerEngine.RepeatMode.ONE -> Icons.Default.RepeatOne
+                    PlayerEngine.RepeatMode.LIST -> Icons.Default.Repeat
+                    PlayerEngine.RepeatMode.OFF -> Icons.AutoMirrored.Filled.ArrowForward
                 },
                 contentDescription = mode.label,
-                tint = if (mode == PadEngine.RepeatMode.OFF) colors.onSurfaceVariant else colors.primary,
+                tint = if (mode == PlayerEngine.RepeatMode.OFF) colors.onSurfaceVariant else colors.primary,
             )
         }
     }
@@ -209,7 +269,7 @@ fun fmtSec(v: Float): String =
 
 @Composable
 fun SettingsDialog(onDismiss: () -> Unit) {
-    val st by PadEngine.state.collectAsState()
+    val st by PlayerEngine.state.collectAsState()
     val keepOn by Settings.keepScreenOn.collectAsState()
 
     AlertDialog(
@@ -219,13 +279,13 @@ fun SettingsDialog(onDismiss: () -> Unit) {
             Column {
                 Text("Duração do fade: ${fmtSec(st.fadeSeconds)}", fontWeight = FontWeight.Medium)
                 Text(
-                    "Vale para pausar, voltar a tocar, trocar de pad e parar.",
+                    "Vale para pausar, voltar a tocar, trocar de música e parar.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Slider(
                     value = st.fadeSeconds,
-                    onValueChange = { PadEngine.setFadeSeconds(Math.round(it * 2f) / 2f) },
+                    onValueChange = { PlayerEngine.setFadeSeconds(Math.round(it * 2f) / 2f) },
                     valueRange = 0.5f..15f,
                 )
                 Row(
@@ -233,19 +293,19 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     listOf(2f, 4f, 6f, 8f, 12f).forEach { v ->
-                        AssistChip(onClick = { PadEngine.setFadeSeconds(v) }, label = { Text(fmtSec(v)) })
+                        AssistChip(onClick = { PlayerEngine.setFadeSeconds(v) }, label = { Text(fmtSec(v)) })
                     }
                 }
 
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
-                Text("Ao terminar o pad", fontWeight = FontWeight.Medium)
-                TextButton(onClick = { PadEngine.cycleRepeatMode() }) {
+                Text("Ao terminar a música", fontWeight = FontWeight.Medium)
+                TextButton(onClick = { PlayerEngine.cycleRepeatMode() }) {
                     Text(
                         when (st.repeatMode) {
-                            PadEngine.RepeatMode.ONE -> "Repetir o mesmo pad (loop)"
-                            PadEngine.RepeatMode.LIST -> "Seguir para o próximo da lista (crossfade)"
-                            PadEngine.RepeatMode.OFF -> "Tocar uma vez e parar"
+                            PlayerEngine.RepeatMode.ONE -> "Repetir a mesma música (loop)"
+                            PlayerEngine.RepeatMode.LIST -> "Seguir para o próximo da lista (crossfade)"
+                            PlayerEngine.RepeatMode.OFF -> "Tocar uma vez e parar"
                         } + "  ›"
                     )
                 }

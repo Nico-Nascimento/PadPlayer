@@ -20,21 +20,21 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Serviço em primeiro plano: mantém o pad tocando com a tela apagada
+ * Serviço em primeiro plano: mantém a música tocando com a tela apagada
  * e mostra os controles na notificação.
  */
-class PadService : Service() {
+class PlayerService : Service() {
 
     private val scope = MainScope()
 
     override fun onCreate() {
         super.onCreate()
-        PadEngine.init(this)
-        PadEngine.serviceRunning = true
+        PlayerEngine.init(this)
+        PlayerEngine.serviceRunning = true
         createChannel()
         goForeground()
         scope.launch {
-            PadEngine.state
+            PlayerEngine.state
                 .map { Triple(it.current?.name, it.isPlaying, it.queueName) }
                 .distinctUntilChanged()
                 .collect {
@@ -47,9 +47,9 @@ class PadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         goForeground()
         when (intent?.action) {
-            ACTION_TOGGLE -> PadEngine.togglePlayPause()
-            ACTION_NEXT -> PadEngine.next()
-            ACTION_STOP -> PadEngine.stopWithFade()
+            ACTION_TOGGLE -> PlayerEngine.togglePlayPause()
+            ACTION_NEXT -> PlayerEngine.next()
+            ACTION_STOP -> PlayerEngine.stopWithFade()
         }
         return START_NOT_STICKY
     }
@@ -57,7 +57,7 @@ class PadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        PadEngine.serviceRunning = false
+        PlayerEngine.serviceRunning = false
         scope.cancel()
         super.onDestroy()
     }
@@ -73,22 +73,22 @@ class PadService : Service() {
         val channel = NotificationChannel(
             CHANNEL_ID, "Reprodução", NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Controles do pad tocando"
+            description = "Controles da música tocando"
             setShowBadge(false)
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
     private fun buildNotification(): Notification {
-        val s = PadEngine.state.value
+        val s = PlayerEngine.state.value
         val open = PendingIntent.getActivity(
             this, 0,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_pad)
-            .setContentTitle(s.current?.name ?: "Pad Player")
+            .setSmallIcon(R.drawable.ic_stat_player)
+            .setContentTitle(s.current?.name ?: "PlayerAll")
             .setContentText(
                 (if (s.isPlaying) "Tocando" else "Pausado") +
                     if (s.queueName.isNotBlank()) " · ${s.queueName}" else ""
@@ -108,7 +108,7 @@ class PadService : Service() {
     private fun action(name: String, code: Int): PendingIntent =
         PendingIntent.getService(
             this, code,
-            Intent(this, PadService::class.java).setAction(name),
+            Intent(this, PlayerService::class.java).setAction(name),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 

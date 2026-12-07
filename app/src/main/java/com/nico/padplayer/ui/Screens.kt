@@ -67,7 +67,7 @@ import com.nico.padplayer.data.Playlist
 import com.nico.padplayer.data.PlaylistStore
 import com.nico.padplayer.data.Track
 import com.nico.padplayer.data.formatDuration
-import com.nico.padplayer.player.PadEngine
+import com.nico.padplayer.player.PlayerEngine
 
 private const val ALL_SONGS_ID = "__all__"
 
@@ -78,7 +78,7 @@ fun SongsScreen() {
     val tracks by Library.tracks.collectAsState()
     val loading by Library.loading.collectAsState()
     val loaded by Library.loaded.collectAsState()
-    val st by PadEngine.state.collectAsState()
+    val st by PlayerEngine.state.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var addTarget by remember { mutableStateOf<Track?>(null) }
 
@@ -89,7 +89,7 @@ fun SongsScreen() {
         when {
             !loaded && loading -> CenterBox { CircularProgressIndicator() }
             tracks.isEmpty() -> EmptyMessage(
-                "Nenhum MP3 encontrado no celular.\n\nBaixe seus pads (arquivos .mp3) e toque em ↻ no topo para procurar de novo."
+                "Nenhum MP3 encontrado no celular.\n\nBaixe suas músicas (arquivos .mp3) e toque em ↻ no topo para procurar de novo."
             )
             filtered.isEmpty() -> EmptyMessage("Nada encontrado para \"$query\".")
             else -> LazyColumn(Modifier.fillMaxSize()) {
@@ -105,7 +105,7 @@ fun SongsScreen() {
                     TrackRow(
                         track = t,
                         playing = st.current?.id == t.id,
-                        onClick = { PadEngine.playQueue(filtered, i, ALL_SONGS_ID, "Todas as músicas") },
+                        onClick = { PlayerEngine.playQueue(filtered, i, ALL_SONGS_ID, "Todas as músicas") },
                     ) {
                         IconButton(onClick = { addTarget = t }) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistAdd, "Adicionar à lista")
@@ -219,7 +219,7 @@ fun PlaylistsScreen() {
             Text("Nova lista")
         }
         if (lists.isEmpty()) {
-            EmptyMessage("Nenhuma lista ainda.\n\nCrie uma lista para o culto (ex.: \"Domingo noite\") e adicione os pads na ordem das músicas.")
+            EmptyMessage("Nenhuma lista ainda.\n\nCrie uma lista para o culto (ex.: \"Domingo noite\") e adicione as músicas na ordem em que vão tocar.")
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(lists, key = { it.id }) { pl ->
@@ -235,13 +235,13 @@ fun PlaylistsScreen() {
                         Column(Modifier.weight(1f)) {
                             Text(pl.name, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "${pl.tracks.size} pad(s)",
+                                "${pl.tracks.size} música(s)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         IconButton(onClick = {
-                            if (pl.tracks.isNotEmpty()) PadEngine.playQueue(pl.tracks, 0, pl.id, pl.name)
+                            if (pl.tracks.isNotEmpty()) PlayerEngine.playQueue(pl.tracks, 0, pl.id, pl.name)
                         }) {
                             Icon(Icons.Default.PlayArrow, "Tocar lista")
                         }
@@ -262,7 +262,7 @@ fun PlaylistsScreen() {
 
 @Composable
 private fun PlaylistDetail(pl: Playlist, onBack: () -> Unit) {
-    val st by PadEngine.state.collectAsState()
+    val st by PlayerEngine.state.collectAsState()
     val library by Library.tracks.collectAsState()
     val loaded by Library.loaded.collectAsState()
     val libraryIds = remember(library) { library.map { it.id }.toHashSet() }
@@ -294,7 +294,7 @@ private fun PlaylistDetail(pl: Playlist, onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Button(
-                onClick = { PadEngine.playQueue(pl.tracks, 0, pl.id, pl.name) },
+                onClick = { PlayerEngine.playQueue(pl.tracks, 0, pl.id, pl.name) },
                 enabled = pl.tracks.isNotEmpty(),
                 modifier = Modifier.weight(1f),
             ) {
@@ -310,7 +310,7 @@ private fun PlaylistDetail(pl: Playlist, onBack: () -> Unit) {
         }
 
         if (pl.tracks.isEmpty()) {
-            EmptyMessage("Lista vazia.\n\nToque em \"Adicionar\" para escolher os pads.")
+            EmptyMessage("Lista vazia.\n\nToque em \"Adicionar\" para escolher as músicas.")
         } else {
             LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
                 itemsIndexed(pl.tracks, key = { i, t -> "$i-${t.id}" }) { i, t ->
@@ -319,7 +319,7 @@ private fun PlaylistDetail(pl: Playlist, onBack: () -> Unit) {
                         track = t,
                         playing = isCurrent,
                         missing = loaded && library.isNotEmpty() && t.id !in libraryIds,
-                        onClick = { PadEngine.playQueue(pl.tracks, i, pl.id, pl.name) },
+                        onClick = { PlayerEngine.playQueue(pl.tracks, i, pl.id, pl.name) },
                     ) {
                         Text(
                             "${i + 1}",
@@ -474,7 +474,7 @@ private fun PickTracksDialog(onDismiss: () -> Unit, onConfirm: (List<Track>) -> 
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Escolher pads") },
+        title = { Text("Escolher músicas") },
         text = {
             Column {
                 SearchField(query) { query = it }

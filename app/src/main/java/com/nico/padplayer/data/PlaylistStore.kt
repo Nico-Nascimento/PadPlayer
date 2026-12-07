@@ -1,24 +1,32 @@
 package com.nico.padplayer.data
 
 import android.content.Context
+import android.widget.Toast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.File
 import java.util.UUID
 
-/** Guarda as listas de reprodução num arquivo JSON dentro do app. */
+/** Listas de reprodução do usuário, gravadas por [PlaylistFile] a cada alteração. */
 object PlaylistStore {
-    private lateinit var file: File
+    private lateinit var app: Context
+    private lateinit var file: PlaylistFile
 
     private val _playlists = MutableStateFlow<List<Playlist>>(emptyList())
     val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
 
     fun init(context: Context) {
-        file = File(context.filesDir, "playlists.json")
-        _playlists.value = load()
+        app = context.applicationContext
+        file = PlaylistFile(app.filesDir)
+        val loaded = file.load()
+        _playlists.value = loaded.playlists
+        when (loaded.status) {
+            PlaylistFile.Status.OK -> {}
+            PlaylistFile.Status.RECOVERED ->
+                warn("Listas recuperadas de uma cópia. Confira se a última alteração está lá.")
+            PlaylistFile.Status.LOST ->
+                warn("Não foi possível ler suas listas. O arquivo original foi guardado.")
+        }
     }
 
     fun create(name: String): String {
@@ -53,56 +61,8 @@ object PlaylistStore {
     private fun update(change: (List<Playlist>) -> List<Playlist>) {
         val newList = change(_playlists.value)
         _playlists.value = newList
-        save(newList)
+        if (!file.save(newList)) warn("Não foi possível salvar as listas")
     }
 
-    private fun save(list: List<Playlist>) {
-        val arr = JSONArray()
-        list.forEach { pl ->
-            val tracks = JSONArray()
-            pl.tracks.forEach { t ->
-                tracks.put(
-                    JSONObject()
-                        .put("id", t.id)
-                        .put("uri", t.uri)
-                        .put("name", t.name)
-                        .put("folder", t.folder)
-                        .put("duration", t.durationMs)
-                )
-            }
-            arr.put(JSONObject().put("id", pl.id).put("name", pl.name).put("tracks", tracks))
-        }
-        try {
-            val tmp = File(file.parentFile, "playlists.json.tmp")
-            tmp.writeText(arr.toString())
-            tmp.renameTo(file)
-        } catch (_: Exception) {
-        }
-    }
-
-    private fun load(): List<Playlist> = try {
-        if (!file.exists()) emptyList() else {
-            val arr = JSONArray(file.readText())
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                val ta = o.getJSONArray("tracks")
-                Playlist(
-                    id = o.getString("id"),
-                    name = o.getString("name"),
-                    tracks = (0 until ta.length()).map { j ->
-                        val t = ta.getJSONObject(j)
-                        Track(
-                            id = t.getLong("id"),
-                            uri = t.getString("uri"),
-                            name = t.getString("name"),
-                            folder = t.optString("folder", ""),
-                            durationMs = t.optLong("duration", 0),
-                        )
-                    }
-                )
-            }
-        }
-    } catch (_: Exception) {
-        emptyList()
-    }
+    private fun warn(text: String) = Toast.makeText(app, text, Toast.LENGTH_LONG).show()
 }
