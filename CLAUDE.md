@@ -19,7 +19,7 @@ export JAVA_HOME="$(ls -d "$HOME"/.jdks/jdk-17* | head -1)"
 - APK: `app/build/outputs/apk/release/app-release.apk`
 - Antes de um push, rode `assembleRelease`: o R8 pode falhar onde o debug passa.
 - **Push na `main` publica uma Release nova.** Só faça push quando for pedido.
-- Testes automatizados: só `PlaylistFile`, `PlaylistRows`, `PlayOrder` e as regras de download (`YoutubeLink`, `DownloadRules`).
+- Testes automatizados: só `PlaylistFile`, `PlaylistRows`, `PlayOrder`, `Release` e as regras de download (`YoutubeLink`, `DownloadRules`).
   Som, fade, notificação e o download em si precisam ser testados no celular.
 
 ## Arquitetura
@@ -48,9 +48,14 @@ e chama funções deles. Não há ViewModel, injeção de dependência nem banco
   versão anterior se a nova não abrir. `AudioRemuxer` reempacota o AAC em M4A comum, no lugar do FFmpeg.
   `DownloadStore` grava em `Music/PlayerAll` e guarda, em `yt_downloads`, o que já foi baixado.
   `Covers` acha a capa da notificação: a do arquivo ou a miniatura do vídeo, guardada em `cacheDir/covers`.
+- `update/`: `Updater` compara o `versionName` ("1.N", N = número do build no GitHub) com a última Release, baixa o
+  APK e o entrega ao `PackageInstaller`. APK compilado no PC é "1.0" e não procura atualização sozinho.
 
 ## Cuidados
 
+- Instalar uma atualização fecha o app: só com o toque do usuário e nunca com música tocando.
+- O `Updater` depende da tag `build-N` e do nome `PlayerAll.apk` do workflow: mudar um deles deixa os celulares
+  sem atualização. Mantenha `versionCode = 1`, que permite voltar a uma versão anterior.
 - O foco de áudio do ExoPlayer fica desligado de propósito: ligado, um deck pausaria o outro
   no crossfade.
 - Acesse os players só na thread principal.
@@ -92,3 +97,6 @@ Remova cada item daqui quando estiver concluído.
 4. **Testar a notificação no celular** (feita e compilada, mas ainda não executada em um aparelho): os cinco botões,
    arrastar a barra (tocando, pausado e durante o fade), a volta ao início no loop, a capa com e sem internet,
    a tela de bloqueio, os botões do fone e, se possível, um Android 12 ou anterior.
+5. **Testar a atualização pelo app no celular** (feita e compilada, mas ainda não executada em um aparelho): precisa de
+   duas versões publicadas com o `Updater`. Ver a permissão na primeira vez, cancelar a confirmação, ficar sem
+   internet no meio e começar a tocar durante o download (não pode instalar).

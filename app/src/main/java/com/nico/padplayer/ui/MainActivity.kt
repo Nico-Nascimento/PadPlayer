@@ -55,6 +55,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.nico.padplayer.data.Library
 import com.nico.padplayer.data.Settings
 import com.nico.padplayer.player.PlayerEngine
+import com.nico.padplayer.update.Updater
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -105,6 +106,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Ao voltar pro app, procura de novo (pode ter baixado músicas novas)
         if (hasAudioPermission(this)) Library.refresh(this)
+        Updater.check(this)
     }
 }
 
@@ -171,6 +173,7 @@ fun PlayerApp(downloadLink: String?, onDownloadLinkChange: (String?) -> Unit) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Músicas") })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Listas") })
             }
+            UpdateBar()
             DownloadBar()
             if (!hasPermission) {
                 PermissionMessage { launcher.launch(requiredPermissions()) }

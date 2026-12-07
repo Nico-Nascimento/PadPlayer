@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -290,7 +291,7 @@ fun SettingsDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text("Configurações") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Duração do fade: ${fmtSec(st.fadeSeconds)}", fontWeight = FontWeight.Medium)
                 Text(
                     "Vale para pausar, voltar a tocar, trocar de música e parar.",
@@ -337,6 +338,10 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                     }
                     Switch(checked = keepOn, onCheckedChange = { Settings.setKeepScreenOn(it) })
                 }
+
+                HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
+                VersionRow()
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },

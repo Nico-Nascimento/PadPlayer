@@ -12,8 +12,10 @@ android {
         applicationId = "com.nico.padplayer"
         minSdk = 26
         targetSdk = 34
+        // Sempre 1: assim dá para voltar a uma versão anterior instalando por cima
         versionCode = 1
-        versionName = "1.0"
+        // Número do build no GitHub, comparado pelo Updater; 0 quando compilado no PC
+        versionName = "1.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
     }
 
     // Chave fixa no repositório: assim cada APK novo instala por cima do anterior

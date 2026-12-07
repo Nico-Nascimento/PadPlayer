@@ -58,7 +58,14 @@ A cada `git push` no GitHub, o GitHub Actions compila o app sozinho
 `PlayerAll.apk`. Abra esse link no celular, baixe e instale
 (o Android pede para permitir "instalar apps desconhecidos" na primeira vez).
 
-Versões novas instalam por cima da anterior sem perder as listas.
+Versões novas instalam por cima da anterior sem perder as listas: não é preciso desinstalar.
+
+## Atualizar pelo app
+
+Ao abrir, o app procura uma versão nova e mostra um aviso no topo; toque em *Atualizar*. Ele baixa, instala e
+fecha; depois é só abrir de novo. O Android pode pedir para permitir a instalação na primeira vez e, em alguns
+celulares, para confirmar cada atualização. O aviso não aparece com música tocando, e nada é instalado sem o seu
+toque. Para procurar na hora: *Configurações → Verificar*.
 
 ## Estrutura
 
@@ -67,6 +74,7 @@ app/src/main/java/com/nico/padplayer/
 ├── PlayerApp.kt              inicialização
 ├── data/                  MP3 do celular, listas (JSON) e preferências
 ├── download/              áudio do YouTube: fila, yt-dlp, gravação e notificação
+├── update/                atualização do app pelas Releases do GitHub
 ├── player/PlayerEngine.kt    motor com 2 players: fade, crossfade, loop
 ├── player/PlayerService.kt   serviço em primeiro plano + notificação
 └── ui/                    telas (Jetpack Compose)
