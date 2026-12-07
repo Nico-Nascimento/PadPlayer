@@ -1,7 +1,7 @@
 # PlayerAll
 
 App Android para tocar **músicas e pads no louvor**. O app não vem com músicas: ele encontra os
-arquivos **MP3 que já estão no celular** e permite montar listas para o culto.
+arquivos **MP3 que já estão no celular**, baixa áudio do YouTube e permite montar listas para o culto.
 
 ## Funções
 
@@ -23,6 +23,24 @@ arquivos **MP3 que já estão no celular** e permite montar listas para o culto.
 - Continua tocando com a tela apagada, com controles na notificação
 - Pausa sozinho se o cabo P2/fone for desconectado (evita o som sair no alto-falante)
 - Opção "Manter tela ligada"
+- **Baixar áudio do YouTube** (botão ⬇ no topo, ou *Compartilhar → PlayerAll* no YouTube)
+
+## Baixar do YouTube
+
+Use só com conteúdo próprio, livre ou autorizado.
+
+- **Link de vídeo**: baixa só o áudio, que aparece na aba *Músicas*
+- **Link de playlist**: baixa todos os áudios e cria uma lista com o mesmo nome e a mesma ordem.
+  Baixar a mesma playlist de novo completa essa lista, sem criar outra
+- **Vídeo aberto dentro de uma playlist**: o app pergunta se baixa só o vídeo ou a playlist inteira
+- O que já está no celular não é baixado de novo
+- Continua em segundo plano, com progresso e *Cancelar* na notificação
+- Se algum vídeo falhar (privado, removido…), os outros continuam; no fim, *Ver falhas* mostra quais
+  faltaram e permite tentar de novo
+- Os arquivos (M4A, sem perda de qualidade) ficam na pasta `Music/PlayerAll` e não são apagados com o app
+- O primeiro download demora um pouco mais, porque prepara os componentes e busca a versão atual do yt-dlp
+- Precisa de um celular de 64 bits; nos outros, o resto do app funciona normalmente
+- Não baixa transmissões ao vivo em andamento, "Mix" do YouTube nem listas privadas
 
 ## Como gerar o APK
 
@@ -39,9 +57,10 @@ Versões novas instalam por cima da anterior sem perder as listas.
 app/src/main/java/com/nico/padplayer/
 ├── PlayerApp.kt              inicialização
 ├── data/                  MP3 do celular, listas (JSON) e preferências
+├── download/              áudio do YouTube: fila, yt-dlp, gravação e notificação
 ├── player/PlayerEngine.kt    motor com 2 players: fade, crossfade, loop
 ├── player/PlayerService.kt   serviço em primeiro plano + notificação
 └── ui/                    telas (Jetpack Compose)
 ```
 
-Feito em Kotlin, Jetpack Compose e Media3 (ExoPlayer). Android 8.0 ou superior.
+Feito em Kotlin, Jetpack Compose, Media3 (ExoPlayer) e yt-dlp (youtubedl-android). Android 8.0 ou superior.

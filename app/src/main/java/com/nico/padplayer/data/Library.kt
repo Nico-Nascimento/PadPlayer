@@ -14,8 +14,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Procura todos os MP3 do celular pelo MediaStore do Android. */
+/** Procura no MediaStore do Android os MP3 do celular e os áudios baixados pelo app. */
 object Library {
+    /** Onde ficam os áudios baixados. Só daqui entram os M4A, para não trazer gravações de voz. */
+    const val DOWNLOAD_FOLDER = "Music/PlayerAll"
+
+    private val folderColumn = if (Build.VERSION.SDK_INT >= 29) "relative_path" else "_data"
+    private const val IN_DOWNLOADS = "LIKE '%$DOWNLOAD_FOLDER/%'"
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private val _tracks = MutableStateFlow<List<Track>>(emptyList())
@@ -42,16 +48,28 @@ object Library {
         }
     }
 
-    private suspend fun query(context: Context): List<Track> = withContext(Dispatchers.IO) {
+    private suspend fun query(context: Context): List<Track> = query(
+        context,
+        "mime_type IN (?, ?) OR _display_name LIKE ? OR (_display_name LIKE ? AND $folderColumn $IN_DOWNLOADS)",
+        arrayOf("audio/mpeg", "audio/mp3", "%.mp3", "%.m4a"),
+    )
+
+    /** Áudio baixado pelo app, pelo nome do arquivo com extensão. */
+    suspend fun findDownloaded(context: Context, fileName: String): Track? = query(
+        context, "_display_name = ? AND $folderColumn $IN_DOWNLOADS", arrayOf(fileName)
+    ).firstOrNull()
+
+    private suspend fun query(
+        context: Context,
+        selection: String,
+        args: Array<String>,
+    ): List<Track> = withContext(Dispatchers.IO) {
         val collection = if (Build.VERSION.SDK_INT >= 29) {
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         } else {
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         }
-        val folderColumn = if (Build.VERSION.SDK_INT >= 29) "relative_path" else "_data"
         val projection = arrayOf("_id", "_display_name", "duration", folderColumn)
-        val selection = "mime_type IN (?, ?) OR _display_name LIKE ?"
-        val args = arrayOf("audio/mpeg", "audio/mp3", "%.mp3")
         val sort = "_display_name COLLATE NOCASE ASC"
 
         val result = ArrayList<Track>()

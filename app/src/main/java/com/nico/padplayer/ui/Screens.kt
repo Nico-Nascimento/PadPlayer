@@ -89,7 +89,7 @@ fun SongsScreen() {
         when {
             !loaded && loading -> CenterBox { CircularProgressIndicator() }
             tracks.isEmpty() -> EmptyMessage(
-                "Nenhum MP3 encontrado no celular.\n\nBaixe suas músicas (arquivos .mp3) e toque em ↻ no topo para procurar de novo."
+                "Nenhuma música encontrada no celular.\n\nCopie seus arquivos .mp3 e toque em ↻ no topo para procurar de novo, ou toque em ⬇ para baixar do YouTube."
             )
             filtered.isEmpty() -> EmptyMessage("Nada encontrado para \"$query\".")
             else -> LazyColumn(Modifier.fillMaxSize()) {
@@ -354,7 +354,7 @@ private fun PlaylistDetail(pl: Playlist, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Excluir \"${pl.name}\"?") },
-            text = { Text("Os arquivos MP3 continuam no celular; só a lista é apagada.") },
+            text = { Text("Os arquivos continuam no celular; só a lista é apagada.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -479,7 +479,7 @@ private fun PickTracksDialog(onDismiss: () -> Unit, onConfirm: (List<Track>) -> 
             Column {
                 SearchField(query) { query = it }
                 if (library.isEmpty()) {
-                    Text("Nenhum MP3 encontrado no celular.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Nenhuma música encontrada no celular.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
                     filtered.forEach { t ->

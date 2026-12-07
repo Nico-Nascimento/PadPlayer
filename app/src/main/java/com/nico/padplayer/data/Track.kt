@@ -1,6 +1,6 @@
 package com.nico.padplayer.data
 
-/** Um MP3 encontrado no celular. */
+/** Uma música encontrada no celular. */
 data class Track(
     val id: Long,
     val uri: String,

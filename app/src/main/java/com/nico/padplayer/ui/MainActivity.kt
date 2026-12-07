@@ -2,6 +2,7 @@ package com.nico.padplayer.ui
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -56,6 +58,9 @@ import com.nico.padplayer.player.PlayerEngine
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    /** Link a baixar; null com o diálogo fechado. Vem preenchido pelo "Compartilhar" do YouTube. */
+    private var downloadLink by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -71,7 +76,29 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        setContent { AppTheme { PlayerApp() } }
+        // Ao girar a tela ou reabrir pelos recentes, o Android repete o mesmo intent
+        val repeated = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState != null) downloadLink = savedInstanceState.getString("download_link")
+        else if (!repeated) receiveShared(intent)
+
+        setContent {
+            AppTheme { PlayerApp(downloadLink, onDownloadLinkChange = { downloadLink = it }) }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receiveShared(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("download_link", downloadLink)
+    }
+
+    private fun receiveShared(intent: Intent) {
+        if (intent.action != Intent.ACTION_SEND) return
+        intent.getStringExtra(Intent.EXTRA_TEXT)?.let { downloadLink = it.trim() }
     }
 
     override fun onResume() {
@@ -96,7 +123,7 @@ private fun requiredPermissions(): Array<String> =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerApp() {
+fun PlayerApp(downloadLink: String?, onDownloadLinkChange: (String?) -> Unit) {
     val context = LocalContext.current
     var hasPermission by remember { mutableStateOf(hasAudioPermission(context)) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -118,8 +145,11 @@ fun PlayerApp() {
             TopAppBar(
                 title = { Text("PlayerAll", fontWeight = FontWeight.SemiBold) },
                 actions = {
+                    IconButton(onClick = { onDownloadLinkChange("") }) {
+                        Icon(Icons.Default.Download, contentDescription = "Baixar do YouTube")
+                    }
                     IconButton(onClick = { if (hasPermission) Library.refresh(context) }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Procurar MP3 de novo")
+                        Icon(Icons.Default.Refresh, contentDescription = "Procurar músicas de novo")
                     }
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Default.Settings, contentDescription = "Configurações")
@@ -141,6 +171,7 @@ fun PlayerApp() {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Músicas") })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Listas") })
             }
+            DownloadBar()
             if (!hasPermission) {
                 PermissionMessage { launcher.launch(requiredPermissions()) }
             } else {
@@ -152,6 +183,9 @@ fun PlayerApp() {
         }
     }
 
+    if (downloadLink != null) {
+        DownloadDialog(initial = downloadLink, onDismiss = { onDownloadLinkChange(null) })
+    }
     if (showSettings) SettingsDialog(onDismiss = { showSettings = false })
 }
 

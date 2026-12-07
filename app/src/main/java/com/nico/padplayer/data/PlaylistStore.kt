@@ -2,6 +2,7 @@ package com.nico.padplayer.data
 
 import android.content.Context
 import android.widget.Toast
+import com.nico.padplayer.download.placeInOrder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +45,10 @@ object PlaylistStore {
     fun addTracks(id: String, tracks: List<Track>) =
         edit(id) { it.copy(tracks = it.tracks + tracks) }
 
+    /** Música baixada de uma playlist: entra depois das que vêm antes dela ([before]). */
+    fun placeTrack(id: String, track: Track, before: List<Track>) =
+        edit(id) { it.copy(tracks = placeInOrder(it.tracks, track, before)) }
+
     fun removeAt(id: String, index: Int) =
         edit(id) { pl -> pl.copy(tracks = pl.tracks.filterIndexed { i, _ -> i != index }) }
 
@@ -60,6 +65,7 @@ object PlaylistStore {
 
     private fun update(change: (List<Playlist>) -> List<Playlist>) {
         val newList = change(_playlists.value)
+        if (newList == _playlists.value) return
         _playlists.value = newList
         if (!file.save(newList)) warn("Não foi possível salvar as listas")
     }

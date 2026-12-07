@@ -49,6 +49,17 @@ android {
     buildFeatures {
         compose = true
     }
+    packaging {
+        jniLibs {
+            // O yt-dlp executa o Python embutido: ele precisa estar extraído no celular
+            useLegacyPackaging = true
+            // Python só para 64 bits (~14 MB por arquitetura). Nos outros celulares o app
+            // instala e toca normalmente, sem o download.
+            listOf("armeabi-v7a", "x86", "x86_64").forEach {
+                excludes += listOf("lib/$it/libpython*.so", "lib/$it/libqjs.so")
+            }
+        }
+    }
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -70,6 +81,9 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("androidx.media3:media3-exoplayer:1.4.1")
+
+    // yt-dlp com Python, para baixar áudio do YouTube
+    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
 
     // Só para os testes no PC, não entram no APK
     testImplementation("junit:junit:4.13.2")
