@@ -183,6 +183,8 @@ object Downloader {
             val track = store.save(videoId, audio, media.title, media.durationMs)
             _state.update { it.copy(saved = it.saved + 1) }
             Library.refresh(app)
+            // À parte: a capa não pode atrasar nem interromper os downloads
+            scope.launch { Covers.prefetch(app, videoId) }
             return track
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { dir.deleteRecursively() }

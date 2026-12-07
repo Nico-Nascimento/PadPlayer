@@ -19,7 +19,7 @@ export JAVA_HOME="$(ls -d "$HOME"/.jdks/jdk-17* | head -1)"
 - APK: `app/build/outputs/apk/release/app-release.apk`
 - Antes de um push, rode `assembleRelease`: o R8 pode falhar onde o debug passa.
 - **Push na `main` publica uma Release nova.** Só faça push quando for pedido.
-- Testes automatizados: só `PlaylistFile` e as regras de download (`YoutubeLink`, `DownloadRules`).
+- Testes automatizados: só `PlaylistFile`, `PlaylistRows`, `PlayOrder` e as regras de download (`YoutubeLink`, `DownloadRules`).
   Som, fade, notificação e o download em si precisam ser testados no celular.
 
 ## Arquitetura
@@ -34,15 +34,20 @@ e chama funções deles. Não há ViewModel, injeção de dependência nem banco
   Se falhar, `onSwitchFailed()` mantém o atual. Fila e índice do `State` só mudam na troca concluída.
   `seekTo()` usa o mesmo caminho quando está tocando (mesma música no outro deck, `seekMs`), com fade curto;
   pausado, muda a posição direto no deck ativo.
-- `PlayerService`: só mantém o app vivo em segundo plano e mostra a notificação.
+  A ordem de próximo/anterior (com ou sem aleatório) vem de `PlayOrder`; a fila em si nunca é embaralhada.
+- `PlayerService`: só mantém o app vivo em segundo plano e mostra a notificação, que o Android desenha a partir
+  da `MediaSession`. No Android 13+ os botões vêm do `PlaybackState`; antes, das ações da notificação: mude os dois.
   A lógica de reprodução fica no `PlayerEngine`.
 - `Library`: consulta o MediaStore; atualiza a cada `onResume`. M4A só entra se estiver em `Music/PlayerAll`.
 - `PlaylistStore`: listas em `filesDir/playlists.json`. `PlaylistFile` lê e grava, com a versão anterior
   em `.bak`; arquivo ilegível é guardado como `.danificado-…`, nunca sobrescrito.
+- `PlaylistRows`: chave de cada linha da lista (a mesma música pode se repetir); seleção, remoção e arraste
+  usam a chave, não a posição. `ui/DragReorder` só muda o que é mostrado; a ordem é gravada ao soltar.
 - `download/`: `Downloader` é a fila (um por vez) e expõe o estado; `DownloadService` só mantém o app vivo
   e notifica. `YtDlp` executa o yt-dlp (Python, em outro processo) e o atualiza uma vez por dia, voltando à
   versão anterior se a nova não abrir. `AudioRemuxer` reempacota o AAC em M4A comum, no lugar do FFmpeg.
   `DownloadStore` grava em `Music/PlayerAll` e guarda, em `yt_downloads`, o que já foi baixado.
+  `Covers` acha a capa da notificação: a do arquivo ou a miniatura do vídeo, guardada em `cacheDir/covers`.
 
 ## Cuidados
 
@@ -81,3 +86,9 @@ Remova cada item daqui quando estiver concluído.
 2. **Testar o download do YouTube no celular** (feito e compilado, mas ainda não executado em um aparelho):
    um vídeo, uma playlist com vídeo privado, "Compartilhar", cancelar, ficar sem internet no meio, baixar com
    música tocando e a tela apagada, e avançar em um M4A baixado. Os erros do yt-dlp saem no logcat (`YtDlp`).
+3. **Testar as listas no celular** (feito e compilado, mas ainda não executado em um aparelho): arrastar do começo
+   ao fim de uma lista longa e de volta, arrastar a primeira linha visível, segurar a alça sem mover (nada muda),
+   remover uma e várias com confirmação, e fazer tudo isso com música tocando.
+4. **Testar a notificação no celular** (feita e compilada, mas ainda não executada em um aparelho): os cinco botões,
+   arrastar a barra (tocando, pausado e durante o fade), a volta ao início no loop, a capa com e sem internet,
+   a tela de bloqueio, os botões do fone e, se possível, um Android 12 ou anterior.

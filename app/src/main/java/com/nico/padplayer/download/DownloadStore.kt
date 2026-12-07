@@ -30,6 +30,16 @@ class DownloadStore(private val app: Context) {
     suspend fun find(videoId: String): Track? =
         prefs.getString("video:$videoId", null)?.let { Library.findDownloaded(app, it) }
 
+    /** ID do vídeo de onde esta música foi baixada; null se ela não veio do YouTube. */
+    fun videoIdOf(track: Track): String? {
+        // Até o Android 9, a pasta vem só com o último nome
+        if (track.folder.substringAfterLast('/') != Library.DOWNLOAD_FOLDER.substringAfterLast('/')) return null
+        val fileName = "${track.name}.m4a"
+        return prefs.all.entries
+            .firstOrNull { it.key.startsWith("video:") && it.value == fileName }
+            ?.key?.removePrefix("video:")
+    }
+
     /** ID da lista do app criada para uma playlist do YouTube. */
     fun listFor(playlistId: String): String? = prefs.getString("list:$playlistId", null)
 

@@ -6,7 +6,10 @@ arquivos **MP3 que já estão no celular**, baixa áudio do YouTube e permite mo
 ## Funções
 
 - Encontra todos os MP3 do celular automaticamente (busca por nome ou pasta)
-- **Listas de reprodução**: criar, renomear, excluir, reordenar (▲▼) e remover músicas
+- **Listas de reprodução**: criar, renomear, excluir, reordenar e remover músicas
+  - **Mudar a ordem**: segure o ícone ☰ da música, arraste e solte na posição desejada
+  - **Remover**: toque no ✕ e confirme; o arquivo continua no celular
+  - **Remover várias**: segure uma música (ou toque no ícone de seleção no topo), marque as outras e toque em *Remover*
 - As listas têm **cópia de segurança automática**: se o arquivo se corromper, o app recupera a versão anterior
 - **Pausar com fade-out** e **voltar a tocar com fade-in**
 - **Próximo/anterior com crossfade**: a música nova entra enquanto a atual sai, sem buraco no som
@@ -20,7 +23,13 @@ arquivos **MP3 que já estão no celular**, baixa áudio do YouTube e permite mo
   - *Tocar 1 vez*: para no final
 - **Parar**: toque = para com fade · segurar = corta na hora
 - Duração do fade ajustável (0,5 s a 15 s)
-- Continua tocando com a tela apagada, com controles na notificação
+- **Ordem aleatória** (botão 🔀): vale para próximo/anterior e para *Seguir lista*; toca todas antes de repetir.
+  Começa sempre desligada quando o app é iniciado
+- Continua tocando com a tela apagada, com um **player na notificação**: capa, barra de tempo para avançar,
+  ordem aleatória, anterior, tocar/pausar, próximo e o modo *Ao terminar a música*.
+  Para *Parar*, use o botão dentro do app
+- **Capa na notificação**: a que vem no arquivo ou, nos áudios baixados, a miniatura do vídeo
+- Atende aos botões do fone e de controles Bluetooth (tocar, pausar, próximo, anterior)
 - Pausa sozinho se o cabo P2/fone for desconectado (evita o som sair no alto-falante)
 - Opção "Manter tela ligada"
 - **Baixar áudio do YouTube** (botão ⬇ no topo, ou *Compartilhar → PlayerAll* no YouTube)

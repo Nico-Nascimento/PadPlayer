@@ -49,16 +49,13 @@ object PlaylistStore {
     fun placeTrack(id: String, track: Track, before: List<Track>) =
         edit(id) { it.copy(tracks = placeInOrder(it.tracks, track, before)) }
 
-    fun removeAt(id: String, index: Int) =
-        edit(id) { pl -> pl.copy(tracks = pl.tracks.filterIndexed { i, _ -> i != index }) }
-
-    fun move(id: String, from: Int, to: Int) = edit(id) { pl ->
-        if (from !in pl.tracks.indices || to !in pl.tracks.indices) return@edit pl
-        val list = pl.tracks.toMutableList()
-        val item = list.removeAt(from)
-        list.add(to, item)
-        pl.copy(tracks = list)
+    /** Remove as linhas com estas chaves (ver [playlistRows]). */
+    fun removeRows(id: String, keys: Set<String>) = edit(id) { pl ->
+        pl.copy(tracks = playlistRows(pl.tracks).filter { it.key !in keys }.map { it.track })
     }
+
+    fun move(id: String, from: Int, to: Int) =
+        edit(id) { it.copy(tracks = it.tracks.moved(from, to)) }
 
     private fun edit(id: String, change: (Playlist) -> Playlist) =
         update { list -> list.map { if (it.id == id) change(it) else it } }

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
@@ -57,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nico.padplayer.data.Settings
@@ -135,6 +137,12 @@ fun PlayerPanel(onOpenSettings: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 StopButton()
+                ModeButton(
+                    icon = Icons.Default.Shuffle,
+                    description = if (st.shuffle) "Ordem aleatória ligada" else "Ordem aleatória desligada",
+                    on = st.shuffle,
+                    onClick = { PlayerEngine.toggleShuffle() },
+                )
                 IconButton(onClick = { PlayerEngine.previous() }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.SkipPrevious, "Anterior (com fade)", Modifier.size(30.dp))
                 }
@@ -151,7 +159,16 @@ fun PlayerPanel(onOpenSettings: () -> Unit) {
                 IconButton(onClick = { PlayerEngine.next() }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.SkipNext, "Próximo (com fade)", Modifier.size(30.dp))
                 }
-                RepeatButton(st.repeatMode)
+                ModeButton(
+                    icon = when (st.repeatMode) {
+                        PlayerEngine.RepeatMode.ONE -> Icons.Default.RepeatOne
+                        PlayerEngine.RepeatMode.LIST -> Icons.Default.Repeat
+                        PlayerEngine.RepeatMode.OFF -> Icons.AutoMirrored.Filled.ArrowForward
+                    },
+                    description = st.repeatMode.label,
+                    on = st.repeatMode != PlayerEngine.RepeatMode.OFF,
+                    onClick = { PlayerEngine.cycleRepeatMode() },
+                )
             }
 
             // Volume
@@ -240,25 +257,22 @@ private fun StopButton() {
     }
 }
 
+/** Botão de modo, com fundo colorido quando ligado. */
 @Composable
-private fun RepeatButton(mode: PlayerEngine.RepeatMode) {
+private fun ModeButton(icon: ImageVector, description: String, on: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Box(
         Modifier
             .size(48.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (mode == PlayerEngine.RepeatMode.OFF) colors.surfaceContainerHigh else colors.primaryContainer),
+            .background(if (on) colors.primaryContainer else colors.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
-        IconButton(onClick = { PlayerEngine.cycleRepeatMode() }) {
+        IconButton(onClick = onClick) {
             Icon(
-                when (mode) {
-                    PlayerEngine.RepeatMode.ONE -> Icons.Default.RepeatOne
-                    PlayerEngine.RepeatMode.LIST -> Icons.Default.Repeat
-                    PlayerEngine.RepeatMode.OFF -> Icons.AutoMirrored.Filled.ArrowForward
-                },
-                contentDescription = mode.label,
-                tint = if (mode == PlayerEngine.RepeatMode.OFF) colors.onSurfaceVariant else colors.primary,
+                icon,
+                contentDescription = description,
+                tint = if (on) colors.primary else colors.onSurfaceVariant,
             )
         }
     }

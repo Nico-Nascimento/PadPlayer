@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * Motor de reprodução das músicas.
@@ -61,6 +62,7 @@ object PlayerEngine {
         val positionMs: Long = 0,
         val durationMs: Long = 0,
         val repeatMode: RepeatMode = RepeatMode.ONE,
+        val shuffle: Boolean = false,
         val fadeSeconds: Float = 4f,
         val volume: Float = 1f,
     ) {
@@ -95,6 +97,9 @@ object PlayerEngine {
     /** Músicas que falharam desde a última troca: próximo/anterior pulam estas. */
     private val failedUris = mutableSetOf<String>()
     private var autoAdvanceArmed = true
+
+    /** Define a ordem aleatória; muda cada vez que ela é ligada. */
+    private var shuffleSeed = 0L
     private var initialized = false
 
     /** Marcado pelo próprio PlayerService. */
@@ -202,6 +207,16 @@ object PlayerEngine {
         }
     }
 
+    /** "Tocar" vindo de fora do app (notificação, fone): não desfaz uma música que já está entrando. */
+    fun play() {
+        if (!_state.value.isPlaying && pendingSwitch == null) togglePlayPause()
+    }
+
+    /** "Pausar" vindo de fora do app: nunca faz uma música pausada voltar a tocar. */
+    fun pause() {
+        if (_state.value.isPlaying || pendingSwitch != null) togglePlayPause()
+    }
+
     fun next() = step(1)
 
     fun previous() = step(-1)
@@ -298,6 +313,15 @@ object PlayerEngine {
         autoAdvanceArmed = true
     }
 
+    /**
+     * Liga ou desliga a ordem aleatória de próximo/anterior e do "seguir lista".
+     * Não é salva: um toque sem querer não pode embaralhar a lista do próximo culto.
+     */
+    fun toggleShuffle() {
+        shuffleSeed = Random.nextLong()
+        _state.update { it.copy(shuffle = !it.shuffle) }
+    }
+
     // ---------------------------------------------------------------- interno
 
     /** Deixa uma sobra no final para o crossfade do seek terminar antes da próxima troca. */
@@ -318,7 +342,8 @@ object PlayerEngine {
     private fun stepFrom(from: PendingSwitch, direction: Int, auto: Boolean) {
         val size = from.queue.size
         if (size == 0) return
-        val candidates = (1..size).map { (from.index + direction * it).mod(size) }
+        val seed = if (_state.value.shuffle) shuffleSeed else null
+        val candidates = stepCandidates(size, from.index, direction, seed)
         val index = candidates.firstOrNull { from.queue[it].uri !in failedUris } ?: candidates.first()
         switchTo(PendingSwitch(from.queue, from.queueId, from.queueName, index, auto))
     }

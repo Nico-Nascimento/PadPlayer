@@ -2,8 +2,10 @@ package com.nico.padplayer.ui
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,21 +18,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -56,17 +59,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.nico.padplayer.data.Library
 import com.nico.padplayer.data.Playlist
 import com.nico.padplayer.data.PlaylistStore
 import com.nico.padplayer.data.Track
+import com.nico.padplayer.data.currentRow
 import com.nico.padplayer.data.formatDuration
+import com.nico.padplayer.data.moved
+import com.nico.padplayer.data.playlistRows
 import com.nico.padplayer.player.PlayerEngine
 
 private const val ALL_SONGS_ID = "__all__"
@@ -143,28 +153,37 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TrackRow(
     track: Track,
     playing: Boolean,
+    modifier: Modifier = Modifier,
     missing: Boolean = false,
+    /** Marcada ou não, no modo de seleção; null fora dele. */
+    checked: Boolean? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .background(if (playing) colors.primaryContainer else Color.Transparent)
-            .clickable(onClick = onClick)
+            .combinedClickable(onLongClick = onLongClick, onClick = onClick)
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            if (playing) Icons.Default.GraphicEq else Icons.Default.MusicNote,
-            null,
-            tint = if (playing) colors.primary else colors.onSurfaceVariant,
-        )
+        if (checked != null) {
+            Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.size(24.dp))
+        } else {
+            Icon(
+                if (playing) Icons.Default.GraphicEq else Icons.Default.MusicNote,
+                null,
+                tint = if (playing) colors.primary else colors.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -271,72 +290,142 @@ private fun PlaylistDetail(pl: Playlist, onBack: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
 
+    // Linhas marcadas e linhas aguardando confirmação para sair, pelas chaves de playlistRows()
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var removing by remember { mutableStateOf<Set<String>?>(null) }
+
+    val rows = remember(pl.tracks) { playlistRows(pl.tracks) }
+    val chosen = remember(rows, selected) { rows.map { it.key }.filter { it in selected }.toSet() }
+    val currentKey = if (st.queueId == pl.id) currentRow(rows, st.index, st.current)?.key else null
+
+    val listState = rememberLazyListState()
+    val drag = rememberDragReorderState(listState, maxScroll = with(LocalDensity.current) { 12.dp.toPx() })
+    // Durante o arraste mostra a ordem que será gravada ao soltar
+    val shown = remember(rows, drag.key, drag.target) {
+        rows.moved(rows.indexOfFirst { it.key == drag.key }, drag.target)
+    }
+
+    fun startSelecting(vararg keys: String) {
+        selected = keys.toSet()
+        selecting = true
+    }
+
+    BackHandler(enabled = selecting) { selecting = false }
+
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
+            if (selecting) {
+                IconButton(onClick = { selecting = false }) { Icon(Icons.Default.Close, "Cancelar seleção") }
+            } else {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
+            }
             Text(
-                pl.name,
+                if (selecting) "${chosen.size} selecionada(s)" else pl.name,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            IconButton(onClick = { renaming = true }) { Icon(Icons.Default.Edit, "Renomear") }
-            IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Excluir lista") }
+            if (!selecting) {
+                IconButton(onClick = { startSelecting() }, enabled = rows.isNotEmpty()) {
+                    Icon(Icons.Default.Checklist, "Selecionar músicas")
+                }
+                IconButton(onClick = { renaming = true }) { Icon(Icons.Default.Edit, "Renomear") }
+                IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Excluir lista") }
+            }
         }
 
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Button(
-                onClick = { PlayerEngine.playQueue(pl.tracks, 0, pl.id, pl.name) },
-                enabled = pl.tracks.isNotEmpty(),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(Icons.Default.PlayArrow, null)
-                Spacer(Modifier.width(6.dp))
-                Text("Tocar lista")
-            }
-            OutlinedButton(onClick = { picking = true }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.Add, null)
-                Spacer(Modifier.width(6.dp))
-                Text("Adicionar")
+            if (selecting) {
+                val all = chosen.size == rows.size
+                OutlinedButton(
+                    onClick = { selected = if (all) emptySet() else rows.map { it.key }.toSet() },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(if (all) "Desmarcar todas" else "Marcar todas", maxLines = 1)
+                }
+                Button(
+                    onClick = { removing = chosen },
+                    enabled = chosen.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Default.Delete, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Remover", maxLines = 1)
+                }
+            } else {
+                Button(
+                    onClick = { PlayerEngine.playQueue(pl.tracks, 0, pl.id, pl.name) },
+                    enabled = pl.tracks.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Default.PlayArrow, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Tocar lista")
+                }
+                OutlinedButton(onClick = { picking = true }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.Add, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Adicionar")
+                }
             }
         }
 
-        if (pl.tracks.isEmpty()) {
+        if (rows.isEmpty()) {
             EmptyMessage("Lista vazia.\n\nToque em \"Adicionar\" para escolher as músicas.")
         } else {
-            LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
-                itemsIndexed(pl.tracks, key = { i, t -> "$i-${t.id}" }) { i, t ->
-                    val isCurrent = st.queueId == pl.id && st.index == i
+            LazyColumn(
+                Modifier.fillMaxSize().padding(top = 8.dp).clipToBounds(),
+                state = listState,
+                userScrollEnabled = drag.key == null,
+            ) {
+                itemsIndexed(shown, key = { _, row -> row.key }) { i, row ->
+                    val t = row.track
+                    val dragged = drag.key == row.key
                     TrackRow(
                         track = t,
-                        playing = isCurrent,
+                        playing = row.key == currentKey,
+                        modifier = if (dragged) {
+                            Modifier
+                                .zIndex(1f)
+                                .graphicsLayer { translationY = drag.offset() }
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        } else {
+                            Modifier.animateItem()
+                        },
                         missing = loaded && library.isNotEmpty() && t.id !in libraryIds,
-                        onClick = { PlayerEngine.playQueue(pl.tracks, i, pl.id, pl.name) },
+                        checked = if (selecting) row.key in selected else null,
+                        onLongClick = if (selecting) null else ({ if (drag.key == null) startSelecting(row.key) }),
+                        onClick = {
+                            when {
+                                selecting ->
+                                    selected = if (row.key in selected) selected - row.key else selected + row.key
+                                // Outro dedo tocando durante o arraste: não troca a música
+                                drag.key == null -> PlayerEngine.playQueue(pl.tracks, i, pl.id, pl.name)
+                            }
+                        },
                     ) {
                         Text(
                             "${i + 1}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 8.dp, end = if (selecting) 12.dp else 0.dp),
                         )
-                        IconButton(onClick = { PlaylistStore.move(pl.id, i, i - 1) }, enabled = i > 0) {
-                            Icon(Icons.Default.KeyboardArrowUp, "Subir")
-                        }
-                        IconButton(
-                            onClick = { PlaylistStore.move(pl.id, i, i + 1) },
-                            enabled = i < pl.tracks.lastIndex,
-                        ) {
-                            Icon(Icons.Default.KeyboardArrowDown, "Descer")
-                        }
-                        IconButton(onClick = { PlaylistStore.removeAt(pl.id, i) }) {
-                            Icon(Icons.Default.Close, "Remover da lista")
+                        if (!selecting) {
+                            DragHandle(drag, row.key) {
+                                PlaylistStore.move(pl.id, rows.indexOfFirst { it.key == row.key }, drag.target)
+                            }
+                            IconButton(onClick = { removing = setOf(row.key) }, enabled = drag.key == null) {
+                                Icon(Icons.Default.Close, "Remover da lista")
+                            }
                         }
                     }
                 }
@@ -344,6 +433,25 @@ private fun PlaylistDetail(pl: Playlist, onBack: () -> Unit) {
         }
     }
 
+    removing?.let { keys ->
+        val names = rows.filter { it.key in keys }.map { it.track.name }
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(if (names.size == 1) "Remover da lista?" else "Remover ${names.size} músicas da lista?") },
+            text = {
+                val what = if (names.size == 1) "\"${names.first()}\" sai" else "As músicas selecionadas saem"
+                Text("$what de \"${pl.name}\". Os arquivos de áudio continuam no celular.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    removing = null
+                    selecting = false
+                    PlaylistStore.removeRows(pl.id, keys)
+                }) { Text("Remover", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancelar") } },
+        )
+    }
     if (renaming) {
         NameDialog("Renomear lista", pl.name, onDismiss = { renaming = false }) {
             PlaylistStore.rename(pl.id, it)
