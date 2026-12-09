@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOn
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
@@ -71,8 +72,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nico.padplayer.data.Settings
+import com.nico.padplayer.data.SongSettings
 import com.nico.padplayer.data.formatDuration
+import com.nico.padplayer.player.Click
+import com.nico.padplayer.player.CountIn
 import com.nico.padplayer.player.PlayerEngine
+import com.nico.padplayer.player.Tempo
+import com.nico.padplayer.player.Transpose
 
 /** Painel recolhido; vale para todas as telas enquanto o app estiver aberto. */
 private var panelCollapsed by mutableStateOf(false)
@@ -146,6 +152,11 @@ private fun CollapsedPanel() {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (st.loop != null) {
+                IconButton(onClick = { PlayerEngine.releaseLoop() }) {
+                    Icon(Icons.Default.RepeatOn, "Soltar a repetição do trecho", tint = colors.primary)
+                }
+            }
             IconButton(onClick = { PlayerEngine.previous() }) {
                 Icon(Icons.Default.SkipPrevious, "Anterior (com fade)", Modifier.size(26.dp))
             }
@@ -166,6 +177,10 @@ private fun CollapsedPanel() {
 @Composable
 private fun ExpandedPanel(onOpenSettings: () -> Unit) {
     val st by PlayerEngine.state.collectAsState()
+    val pitches by SongSettings.pitches.collectAsState()
+    val speeds by SongSettings.speeds.collectAsState()
+    val countBeat by CountIn.beat.collectAsState()
+    val clickOn by Click.enabled.collectAsState()
     val colors = MaterialTheme.colorScheme
 
     // Saindo em fade (pausando/parando) não dá para avançar sem um salto no som
@@ -188,19 +203,37 @@ private fun ExpandedPanel(onOpenSettings: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     val status = when {
+                        countBeat != null -> "Contagem: $countBeat"
                         st.current == null -> "Toque em uma música para começar"
                         st.isFading && st.isPlaying -> "Entrando (fade)…"
                         st.isFading -> "Saindo (fade)…"
+                        st.isPlaying && st.loop != null -> "Repetindo trecho"
                         st.isPlaying -> "Tocando"
                         else -> "Pausado"
                     }
                     val time = if (st.current != null)
                         " · ${formatDuration(shownMs)} / ${formatDuration(st.durationMs)}" else ""
+                    val pitch = st.current?.let { pitches[it.uri] }
+                        ?.let { " · ${Transpose.shortLabel(it)}" } ?: ""
+                    val speed = st.current?.let { speeds[it.uri] }
+                        ?.let { " · ${Tempo.shortLabel(it)}" } ?: ""
                     Text(
-                        status + time,
+                        status + time + pitch + speed + (if (clickOn) " · Click" else ""),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (st.isFading) colors.primary else colors.onSurfaceVariant,
+                        color = if (st.isFading || countBeat != null) colors.primary else colors.onSurfaceVariant,
                         maxLines = 1,
+                    )
+                }
+                if (st.loop != null) {
+                    AssistChip(
+                        onClick = { PlayerEngine.releaseLoop() },
+                        modifier = Modifier.height(32.dp).padding(end = 6.dp),
+                        label = { Text("Soltar trecho") },
+                        leadingIcon = { Icon(Icons.Default.RepeatOn, null, Modifier.size(16.dp)) },
+                        colors = AssistChipDefaults.assistChipColors(
+                            labelColor = colors.primary,
+                            leadingIconContentColor = colors.primary,
+                        ),
                     )
                 }
                 AssistChip(

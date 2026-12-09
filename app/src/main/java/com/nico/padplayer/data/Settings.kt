@@ -30,6 +30,18 @@ object Settings {
         get() = prefs.getString("repeat_mode", "ONE") ?: "ONE"
         set(v) = prefs.edit().putString("repeat_mode", v).apply()
 
+    var countInBeats: Int
+        get() = prefs.getInt("count_in_beats", 4)
+        set(v) = prefs.edit().putInt("count_in_beats", v).apply()
+
+    var clickGain: Float
+        get() = prefs.getFloat("click_gain", 0.5f)
+        set(v) = prefs.edit().putFloat("click_gain", v).apply()
+
+    var clickOutput: String
+        get() = prefs.getString("click_output", "BOTH") ?: "BOTH"
+        set(v) = prefs.edit().putString("click_output", v).apply()
+
     fun setKeepScreenOn(on: Boolean) {
         prefs.edit().putBoolean("keep_screen_on", on).apply()
         _keepScreenOn.value = on

@@ -181,6 +181,7 @@ fun PlayerApp(downloadLink: String?, onDownloadLinkChange: (String?) -> Unit) {
             ) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Músicas") })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Listas") })
+                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Avançado") })
             }
             UpdateBar()
             DownloadBar()
@@ -190,7 +191,8 @@ fun PlayerApp(downloadLink: String?, onDownloadLinkChange: (String?) -> Unit) {
             } else {
                 when (tab) {
                     0 -> SongsScreen()
-                    else -> PlaylistsScreen()
+                    1 -> PlaylistsScreen()
+                    else -> AdvancedScreen()
                 }
             }
         }

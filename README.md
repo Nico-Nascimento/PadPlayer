@@ -36,6 +36,53 @@ arquivos **MP3 que já estão no celular**, baixa áudio do YouTube e permite mo
 - Opção "Manter tela ligada"
 - **Baixar áudio do YouTube** (botão ⬇ no topo, ou *Compartilhar → PlayerAll* no YouTube)
 - **Cortar música** (botão ✂ no topo): salva um trecho como música nova, sem mexer no original
+- **Aba Avançado**: seções da música (pular e repetir trechos), mudar o tom e a velocidade, detectar BPM e tom,
+  click e contagem (veja abaixo)
+
+## Avançado
+
+Ajustes da música que está tocando (ou da última selecionada). Ficam salvos para aquela música e valem em todas
+as listas e na aba *Músicas*.
+
+- **Seções**: marque o começo de cada parte (Intro, Verso, Refrão…) e pule para elas ao vivo
+  - **Marcar**: com a música tocando, toque em *Marcar seção aqui* no começo da parte; o ponto é o do toque,
+    mesmo que você demore a escolher o nome. Escolha um nome pronto ou digite outro. Nome repetido ganha número
+    (*Verso 2*)
+  - **Ir para uma seção**: toque nela. Tocando, o som passa para lá com um crossfade curto
+  - **Repetir um trecho** (🔁): a seção se repete, com um crossfade curto de volta ao começo, até você soltar
+    (ex.: instrumental durante a ministração). Se a música estiver em outro ponto, vai para o começo do trecho.
+    Enquanto repete, *Seguir lista* não avança. Para soltar: *Soltar* na aba, *Soltar trecho* no player ou o 🔁
+    no player recolhido; a música então segue normalmente. Trocar de música, parar ou ir para fora do trecho
+    também soltam. Só dá para repetir seções de 4 s ou mais
+  - **Editar** (✎): mudar o nome, ajustar o ponto em passos de 0,1 s e 1 s (ou usar a posição atual) e excluir.
+    Mudar as seções solta a repetição em andamento
+
+- **Tom**: *−* e *+* abaixam ou sobem meio tom (até 6 semitons), sem mudar a velocidade; *Voltar ao tom original*
+  desfaz. Muda na hora, sem parar o som. Com o tom mudado, o painel do player mostra, por exemplo, *Tom +2*.
+  Até 3 semitons o som continua natural; acima disso pode ficar artificial
+- **Velocidade**: de 50% a 150%, em passos de 5%, sem mudar o tom; atalhos 75%, 90%, *Normal* e 110%. Útil sobretudo
+  no ensaio. Muda na hora e fica salva para a música, como o tom; o painel do player mostra, por exemplo, *Vel. 90%*.
+  Entre 75% e 125% o som continua natural. O fade continua com a duração escolhida, em qualquer velocidade
+- **BPM e tom**: *Detectar BPM e tom* analisa o arquivo no próprio celular (sem internet), em alguns segundos;
+  pode usar com música tocando. Mostra o BPM e o tom (cifra e por extenso, ex.: *G — Sol maior*). Com a velocidade
+  mudada, mostra também o BPM ouvido (*A 90%: 108*); com o tom mudado, o tom ouvido (*Tocando +2: A*).
+  O BPM às vezes vem o dobro ou a metade do certo: corrija com *÷2* e *×2*. Pads e músicas sem batida ficam
+  *Sem pulso claro*. Quando o tom fica quase empatado (em geral com o relativo, ex.: *G* e *Em*), aparece
+  *Ou Em? Usar* para trocar. O tom pode errar em músicas que mudam de tom. Analisa até os primeiros 10 minutos
+- **Click e contagem** (precisa do BPM detectado da música; o click e a contagem começam desligados sempre que o
+  app abre, para nunca saírem sem querer na mesa de som do próximo culto):
+  - **Click durante a música**: um click curto em cada batida, junto com a música. Acompanha o avanço, a
+    repetição de trecho e a velocidade, e entra e sai junto com os fades. No crossfade, as duas músicas
+    soam com o seu click. O painel do player mostra *Click* enquanto ele está ligado
+  - **Contagem antes de começar**: ao tocar uma música do início com nada tocando, toca 2, 3, 4, 6 ou 8 clicks
+    (o primeiro mais agudo) e a música entra, sem fade, na batida seguinte. No "seguir lista", no avanço dentro
+    da música e por cima de outra música não há contagem. Tocar ▶ de novo durante a contagem desiste
+  - **Volume do click** e **Saída**: *Junto com a música* (os dois lados) ou *Click na esquerda* / *na direita*:
+    com o click ligado, ele sai só de um lado e a música, em mono, só do outro. Com um cabo P2 estéreo para dois
+    P10, um lado vai para o fone do baterista e o outro para a mesa
+  - **Ajuste nesta música**: se o click soar adiantado ou atrasado, *−20 ms*, *−5 ms*, *+5 ms* e *+20 ms*; se cair
+    entre as batidas, *Meia batida*. Músicas analisadas antes do click precisam de *Detectar de novo*. Em
+    músicas gravadas sem click (ao vivo), o andamento varia e o click pode se afastar das batidas
 
 ## Cortar música
 
@@ -93,7 +140,9 @@ app/src/main/java/com/nico/padplayer/
 ├── download/              áudio do YouTube: fila, yt-dlp, gravação e notificação
 ├── trim/                  cortar música: escolha do trecho, fades e recodificação em M4A
 ├── update/                atualização do app pelas Releases do GitHub
+├── analysis/              detecção de BPM, batidas e tom
 ├── player/PlayerEngine.kt    motor com 2 players: fade, crossfade, loop
+├── player/ClickProcessor.kt  click somado ao som de cada player; CountIn.kt: contagem
 ├── player/PlayerService.kt   serviço em primeiro plano + notificação
 └── ui/                    telas (Jetpack Compose)
 ```

@@ -46,6 +46,7 @@ class PlayerService : Service() {
         val repeatMode: PlayerEngine.RepeatMode,
         val shuffle: Boolean,
         val cover: Bitmap?,
+        val speed: Float,
     )
 
     private class Button(val action: String, val label: String, val icon: Int)
@@ -144,10 +145,11 @@ class PlayerService : Service() {
             repeatMode = s.repeatMode,
             shuffle = s.shuffle,
             cover = cover,
+            speed = s.speed,
         )
         if (now == shown) {
             // Só corrige a barra após um salto (avanço na música, volta ao início no loop)
-            val elapsed = if (s.isPlaying) SystemClock.elapsedRealtime() - sentAt else 0
+            val elapsed = if (s.isPlaying) ((SystemClock.elapsedRealtime() - sentAt) * s.speed).toLong() else 0
             if (abs(s.positionMs - (sentPositionMs + elapsed)) > 1000) sendPlaybackState(s)
             return false
         }
@@ -176,7 +178,8 @@ class PlayerService : Service() {
             .setState(
                 if (s.isPlaying) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
                 sentPositionMs,
-                if (s.isPlaying) 1f else 0f,
+                // A barra da notificação anda sozinha nesta velocidade
+                if (s.isPlaying) s.speed else 0f,
                 sentAt,
             )
         listOf(shuffleButton(s), repeatButton(s)).forEach {

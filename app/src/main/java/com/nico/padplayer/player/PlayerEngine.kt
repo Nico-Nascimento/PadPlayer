@@ -10,12 +10,15 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
+import com.nico.padplayer.data.Sections
 import com.nico.padplayer.data.Settings
+import com.nico.padplayer.data.SongSettings
 import com.nico.padplayer.data.Track
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -45,6 +48,18 @@ object PlayerEngine {
     /** Saída rápida de um deck que ainda soava quando precisamos dele. */
     private const val QUICK_FADE_MS = 300L
 
+    /** Entrada da música depois da contagem: só o bastante para não estalar. */
+    private const val COUNT_IN_FADE_MS = 15L
+
+    /**
+     * Na repetição de trecho, a volta ao início começa este tempo antes do fim: cabe o carregamento
+     * e o crossfade, que termina perto do fim do trecho.
+     */
+    private const val LOOP_LEAD_MS = SEEK_FADE_MS + 300
+
+    /** Trecho da música atual que se repete até ser solto. */
+    data class Loop(val startMs: Long, val endMs: Long)
+
     enum class RepeatMode(val label: String) {
         ONE("Repetir música"),
         LIST("Seguir lista"),
@@ -65,11 +80,14 @@ object PlayerEngine {
         val shuffle: Boolean = false,
         val fadeSeconds: Float = 4f,
         val volume: Float = 1f,
+        val loop: Loop? = null,
+        /** Velocidade do deck ativo (1 = normal): as posições são da música, não do relógio. */
+        val speed: Float = 1f,
     ) {
         val current: Track? get() = queue.getOrNull(index)
     }
 
-    private class Deck(val player: ExoPlayer) {
+    private class Deck(val player: ExoPlayer, val click: ClickProcessor) {
         var fadeJob: Job? = null
     }
 
@@ -83,7 +101,10 @@ object PlayerEngine {
         val auto: Boolean,
         /** Só ao avançar/voltar dentro da própria música: de onde ela recomeça. */
         val seekMs: Long? = null,
-    )
+    ) {
+        /** Decidido em [switchTo]: a música espera a contagem antes de entrar. */
+        var countIn = false
+    }
 
     private lateinit var app: Context
     private val scope = MainScope()
@@ -93,6 +114,9 @@ object PlayerEngine {
     private lateinit var decks: Array<Deck>
     private var active = 0
     private var pendingSwitch: PendingSwitch? = null
+
+    /** A contagem do [pendingSwitch] está tocando. */
+    private var countingIn = false
 
     /** Músicas que falharam desde a última troca: próximo/anterior pulam estas. */
     private val failedUris = mutableSetOf<String>()
@@ -121,7 +145,8 @@ object PlayerEngine {
         val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
 
         decks = Array(2) { i ->
-            val p = ExoPlayer.Builder(app)
+            val click = ClickProcessor()
+            val p = ExoPlayer.Builder(app, ClickRenderersFactory(app, click))
                 .setMediaSourceFactory(DefaultMediaSourceFactory(app, extractors))
                 .build()
             // Foco de áudio desligado: senão um player pausaria o outro no crossfade.
@@ -137,7 +162,8 @@ object PlayerEngine {
                     }
                     val pending = pendingSwitch ?: return
                     when (playbackState) {
-                        Player.STATE_READY -> completeSwitch(pending)
+                        Player.STATE_READY ->
+                            if (pending.countIn) startCountIn(pending) else completeSwitch(pending)
                         // Terminou sem nunca ficar pronto: arquivo sem áudio
                         Player.STATE_ENDED -> onSwitchFailed(pending)
                     }
@@ -163,8 +189,11 @@ object PlayerEngine {
                     }
                 }
             })
-            Deck(p)
+            Deck(p, click)
         }
+
+        // BPM corrigido (÷2, ×2), batida ajustada ou nova análise: o click muda na hora
+        scope.launch { SongSettings.analyses.collect { decks.forEach(::updateClickGrid) } }
 
         _state.update {
             it.copy(
@@ -224,8 +253,38 @@ object PlayerEngine {
     /**
      * Vai para [positionMs] da música atual. Tocando, a mesma música entra no outro deck
      * já na nova posição, em crossfade: um seek direto cortaria o som.
+     * Ir para fora do trecho em repetição solta a repetição.
      */
     fun seekTo(positionMs: Long) {
+        val loop = _state.value.loop
+        if (loop != null && positionMs !in loop.startMs until loop.endMs) releaseLoop()
+        seekInternal(positionMs)
+    }
+
+    /** Posição atual, mais precisa que a do [state] (atualizada a cada 200 ms). */
+    fun currentPositionMs(): Long =
+        pendingSwitch?.seekMs ?: decks[active].player.currentPosition.coerceAtLeast(0)
+
+    /**
+     * Repete o trecho até [releaseLoop]: perto do fim, volta ao início em crossfade curto.
+     * Se a música estiver fora do trecho, vai para o início dele.
+     */
+    fun repeatSection(startMs: Long, endMs: Long) {
+        val s = _state.value
+        if (s.current == null || endMs - startMs < Sections.MIN_LOOP_MS) return
+        // Outra música já está entrando
+        if (pendingSwitch != null && pendingSwitch?.seekMs == null) return
+        _state.update { it.copy(loop = Loop(startMs, endMs)) }
+        val pos = currentPositionMs()
+        if (pos < startMs || pos >= endMs) seekInternal(startMs)
+    }
+
+    /** A música segue normalmente depois do trecho. */
+    fun releaseLoop() {
+        _state.update { it.copy(loop = null) }
+    }
+
+    private fun seekInternal(positionMs: Long) {
         val s = _state.value
         val d = decks[active]
         val other = decks[1 - active]
@@ -262,7 +321,7 @@ object PlayerEngine {
     /** Para com fade-out e libera o serviço. */
     fun stopWithFade() {
         cancelPendingSwitch()
-        _state.update { it.copy(isPlaying = false) }
+        _state.update { it.copy(isPlaying = false, loop = null) }
         var pending = 0
         decks.forEach { d ->
             if (d.player.playWhenReady && d.player.volume > 0.001f) {
@@ -286,7 +345,7 @@ object PlayerEngine {
     fun stopNow() {
         cancelPendingSwitch()
         decks.forEach { cancelFade(it); it.player.stop(); it.player.volume = 0f }
-        _state.update { it.copy(isPlaying = false) }
+        _state.update { it.copy(isPlaying = false, loop = null) }
         updateFading()
         stopService()
     }
@@ -322,14 +381,48 @@ object PlayerEngine {
         _state.update { it.copy(shuffle = !it.shuffle) }
     }
 
+    /**
+     * Muda o tom da música atual, em semitons, e guarda para as próximas vezes.
+     * Vale na hora, sem parar o som; também no outro deck se ele tiver a mesma música
+     * (avanço em crossfade), para os dois não soarem desafinados entre si.
+     */
+    fun setPitch(semitones: Int) {
+        val uri = _state.value.current?.uri ?: return
+        SongSettings.setPitch(uri, semitones)
+        applyParams(uri)
+    }
+
+    /** Muda a velocidade da música atual, em %, sem mudar o tom; como o tom, vale na hora e fica salva. */
+    fun setSpeed(percent: Int) {
+        val uri = _state.value.current?.uri ?: return
+        SongSettings.setSpeed(uri, percent)
+        applyParams(uri)
+    }
+
     // ---------------------------------------------------------------- interno
+
+    private fun paramsFor(uri: String) = PlaybackParameters(
+        Tempo.factor(SongSettings.speed(uri)),
+        Transpose.pitchFactor(SongSettings.pitch(uri)),
+    )
+
+    private fun applyParams(uri: String) {
+        val params = paramsFor(uri)
+        decks.forEach { d ->
+            if (d.player.currentMediaItem?.localConfiguration?.uri?.toString() == uri) {
+                d.player.playbackParameters = params
+            }
+        }
+        _state.update { it.copy(speed = decks[active].player.playbackParameters.speed) }
+    }
 
     /** Deixa uma sobra no final para o crossfade do seek terminar antes da próxima troca. */
     private fun maxSeekMs(s: State): Long {
         val nextFade = if (s.repeatMode == RepeatMode.LIST && s.queue.size > 1) {
-            fadeMs().coerceAtMost(s.durationMs / 2)
+            fadeMs().coerceAtMost(Tempo.realMs(s.durationMs, s.speed) / 2)
         } else 0L
-        return (s.durationMs - nextFade - SEEK_FADE_MS - 500).coerceAtLeast(0)
+        val reserve = Tempo.mediaMs(nextFade + SEEK_FADE_MS + 500, s.speed)
+        return (s.durationMs - reserve).coerceAtLeast(0)
     }
 
     /** Anda na fila a partir da música atual ou da que está carregando, pulando as que falharam. */
@@ -360,24 +453,75 @@ object PlayerEngine {
      */
     private fun switchTo(request: PendingSwitch) {
         val newDeck = decks[1 - active]
+        val uri = request.queue[request.index].uri
+        // Decidido antes de parar o deck: a contagem só vale começando do silêncio
+        request.countIn = wantsCountIn(request)
+        stopCountIn()
         pendingSwitch = null
         cancelFade(newDeck)
         updateFading()
         newDeck.player.stop()
         newDeck.player.volume = 0f
-        newDeck.player.setMediaItem(
-            MediaItem.fromUri(request.queue[request.index].uri),
-            request.seekMs ?: 0L,
-        )
+        newDeck.player.setMediaItem(MediaItem.fromUri(uri), request.seekMs ?: 0L)
         newDeck.player.repeatMode = repeatModeFor(_state.value.repeatMode)
+        newDeck.player.playbackParameters = paramsFor(uri)
+        updateClickGrid(newDeck)
         pendingSwitch = request
         newDeck.player.prepare()
-        // Já em play (volume 0) para manter o wake lock enquanto carrega
-        newDeck.player.play()
+        // Já em play (volume 0) para manter o wake lock enquanto carrega. Com contagem, espera parado:
+        // a música precisa começar do início quando a contagem acabar.
+        if (!request.countIn) newDeck.player.play()
         ensureService()
     }
 
-    private fun completeSwitch(request: PendingSwitch) {
+    /**
+     * Contagem só quando o usuário começa uma música do início com nada soando, e se ela tiver as
+     * batidas detectadas. Nunca no "seguir lista", no avanço dentro da música nem por cima de outra.
+     */
+    private fun wantsCountIn(request: PendingSwitch): Boolean =
+        Click.countIn.value && !request.auto && request.seekMs == null &&
+            decks.none { it.player.playWhenReady && it.player.volume > 0.001f } &&
+            SongSettings.analysis(request.queue[request.index].uri)?.hasBeat == true
+
+    /** A nova música está pronta e parada: toca a contagem e a música entra na batida seguinte. */
+    private fun startCountIn(request: PendingSwitch) {
+        if (countingIn) return
+        val uri = request.queue[request.index].uri
+        val analysis = SongSettings.analysis(uri)
+        val bpm = analysis?.bpm
+        val beatMs = analysis?.beatMs
+        if (bpm == null || beatMs == null) {
+            completeSwitch(request, COUNT_IN_FADE_MS)
+            return
+        }
+        countingIn = true
+        CountIn.start(
+            scope = scope,
+            bpm = bpm,
+            beatMs = beatMs,
+            beats = Click.countInBeats.value,
+            speed = Tempo.factor(SongSettings.speed(uri)),
+            volume = _state.value.volume,
+        ) {
+            countingIn = false
+            if (pendingSwitch === request) completeSwitch(request, COUNT_IN_FADE_MS)
+        }
+    }
+
+    private fun stopCountIn() {
+        if (!countingIn) return
+        countingIn = false
+        CountIn.cancel()
+    }
+
+    /** O click do deck segue as batidas da música carregada nele. */
+    private fun updateClickGrid(deck: Deck) {
+        val uri = deck.player.currentMediaItem?.localConfiguration?.uri?.toString()
+        val a = uri?.let { SongSettings.analysis(it) }
+        deck.click.grid = if (a?.bpm != null && a.beatMs != null) ClickProcessor.Grid(a.bpm, a.beatMs) else null
+    }
+
+    private fun completeSwitch(request: PendingSwitch, fadeOverrideMs: Long? = null) {
         val oldDeck = decks[active]
         val newDeck = decks[1 - active]
 
@@ -394,9 +538,14 @@ object PlayerEngine {
                 isPlaying = true,
                 positionMs = request.seekMs ?: 0,
                 durationMs = if (request.seekMs != null) it.durationMs else 0,
+                // Outra música (ou a mesma do começo): o trecho em repetição era da anterior
+                loop = if (request.seekMs != null) it.loop else null,
             )
         }
-        val duration = if (request.seekMs != null) fadeMs().coerceAtMost(SEEK_FADE_MS) else fadeMs()
+        val duration = fadeOverrideMs
+            ?: if (request.seekMs != null) fadeMs().coerceAtMost(SEEK_FADE_MS) else fadeMs()
+        // Depois da contagem, o deck esperava parado
+        if (!newDeck.player.playWhenReady) newDeck.player.play()
 
         // A antiga sai em fade (se estava soando), a nova entra em fade
         if (oldDeck.player.playWhenReady && oldDeck.player.volume > 0.001f) {
@@ -432,6 +581,7 @@ object PlayerEngine {
 
     private fun cancelPendingSwitch() {
         if (pendingSwitch == null) return
+        stopCountIn()
         pendingSwitch = null
         decks[1 - active].player.stop()
     }
@@ -473,7 +623,7 @@ object PlayerEngine {
     }
 
     private fun finishPlayback() {
-        _state.update { it.copy(isPlaying = false) }
+        _state.update { it.copy(isPlaying = false, loop = null) }
         stopService()
     }
 
@@ -483,15 +633,27 @@ object PlayerEngine {
         val dur = p.duration.let { if (it == C.TIME_UNSET || it < 0) 0L else it }
         // Durante um seek, já mostra o destino (senão a bolinha voltaria por um instante)
         val pos = pendingSwitch?.seekMs ?: p.currentPosition.coerceAtLeast(0)
-        _state.update { it.copy(positionMs = pos, durationMs = dur) }
+        val speed = p.playbackParameters.speed
+        _state.update { it.copy(positionMs = pos, durationMs = dur, speed = speed) }
+
+        val s = _state.value
+
+        // Repetindo um trecho: volta ao início dele antes do fim, e não segue a lista
+        s.loop?.let { loop ->
+            val lead = Tempo.mediaMs(LOOP_LEAD_MS, speed)
+            if (s.isPlaying && pendingSwitch == null && pos >= loop.endMs - lead) {
+                seekInternal(loop.startMs)
+            }
+            return
+        }
 
         // Modo "seguir lista": começa o crossfade para o próximo antes do fim
-        val s = _state.value
         if (s.repeatMode == RepeatMode.LIST && s.isPlaying && autoAdvanceArmed &&
             pendingSwitch == null && dur > 0 && s.queue.size > 1
         ) {
-            val fadeMs = fadeMs().coerceAtMost(dur / 2)
-            if (dur - pos <= fadeMs) {
+            // O fade conta em tempo real; a 50%, o que falta da música leva o dobro
+            val fadeMs = fadeMs().coerceAtMost(Tempo.realMs(dur, speed) / 2)
+            if (Tempo.realMs(dur - pos, speed) <= fadeMs) {
                 autoAdvanceArmed = false
                 step(1, auto = true)
             }
