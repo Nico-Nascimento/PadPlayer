@@ -23,6 +23,8 @@ arquivos **MP3 que já estão no celular**, baixa áudio do YouTube e permite mo
   - *Tocar 1 vez*: para no final
 - **Parar**: toque = para com fade · segurar = corta na hora
 - Duração do fade ajustável (0,5 s a 15 s)
+- **Recolher o player**: toque no nome da música (ou na alça acima dele) ou arraste para baixo, e o painel fica
+  só com o nome, pequeno, e os botões anterior, tocar/pausar e próximo. Toque ou arraste para cima para abrir de novo
 - **Ordem aleatória** (botão 🔀): vale para próximo/anterior e para *Seguir lista*; toca todas antes de repetir.
   Começa sempre desligada quando o app é iniciado
 - Continua tocando com a tela apagada, com um **player na notificação**: capa, barra de tempo para avançar,

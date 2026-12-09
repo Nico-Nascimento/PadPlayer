@@ -109,3 +109,23 @@ Remova cada item daqui quando estiver concluído.
    baixado, conferir que o trecho começa e termina no ponto escolhido (sem estalo), os fades, cancelar no meio,
    cortar com música tocando (sem engasgo no som), a prévia bloqueada com música tocando, girar a tela no editor
    e, se possível, um Android 8 ou 9 (permissão para gravar). Os erros saem no logcat (`Trimmer`).
+7. **Testar o player recolhível no celular** (feito e compilado, mas ainda não executado em um aparelho): tocar e
+   arrastar a alça e o nome para recolher e abrir, conferir que os botões do modo recolhido não abrem o painel sem
+   querer, que a barra de tempo e o volume não recolhem, e que o estado se mantém ao ir e voltar de "Cortar música".
+
+### Funções novas (ideias inspiradas no Moises, em ordem de prioridade)
+
+8. **Mudar o tom (transposição)**: `PlaybackParameters` do ExoPlayer muda o tom sem mudar a velocidade, sem
+   dependência nova. Tom salvo por música na lista (campo novo com `optX`). Os dois decks precisam usar o mesmo tom,
+   senão o crossfade desafina. Boa qualidade até ±3 semitons.
+9. **Marcadores de seção e loop de trecho**: marcar Intro, Verso, Refrão etc. e pular para eles ao vivo, pelo mesmo
+   caminho do `seekTo()` (crossfade curto). Loop de um trecho (ex.: instrumental durante a ministração) até soltar.
+   Dá para reaproveitar o editor de `ui/TrimUi` para marcar os pontos.
+10. **Ajustar a velocidade (BPM)**: mesmo mecanismo do tom; útil sobretudo no ensaio.
+11. **Detectar BPM e tom da música**: análise no celular com o `MediaCodec`, como em `AudioTrimmer`. O BPM costuma
+    acertar; o tom erra em músicas com modulação.
+12. **Metrônomo e click**: contagem antes de começar e click no BPM detectado. Ideia: click num lado do fone e música
+    no outro, para o retorno do baterista (exige separar os canais no app).
+
+Descartados por enquanto: separar instrumentos (modelos de IA de 80 a 300 MB e minutos por música no celular; o
+APK passaria de centenas de MB) e cifras/letras automáticas (precisão baixa sem IA pesada; erro ao vivo atrapalha).

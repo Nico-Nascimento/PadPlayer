@@ -1,7 +1,11 @@
 package com.nico.padplayer.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -50,12 +54,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -66,8 +74,97 @@ import com.nico.padplayer.data.Settings
 import com.nico.padplayer.data.formatDuration
 import com.nico.padplayer.player.PlayerEngine
 
+/** Painel recolhido; vale para todas as telas enquanto o app estiver aberto. */
+private var panelCollapsed by mutableStateOf(false)
+
 @Composable
 fun PlayerPanel(onOpenSettings: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .animateContentSize()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+        ) {
+            if (panelCollapsed) CollapsedPanel() else ExpandedPanel(onOpenSettings)
+        }
+    }
+}
+
+/**
+ * Tocar alterna entre recolhido e aberto; arrastar para baixo recolhe e para cima abre.
+ * Os botões dentro da área continuam recebendo o toque normalmente.
+ */
+private fun Modifier.panelToggle(): Modifier = composed {
+    val threshold = with(LocalDensity.current) { 24.dp.toPx() }
+    var total by remember { mutableFloatStateOf(0f) }
+    this
+        .pointerInput(Unit) {
+            detectVerticalDragGestures(
+                onDragStart = { total = 0f },
+                onDragEnd = {
+                    if (total > threshold) panelCollapsed = true
+                    else if (total < -threshold) panelCollapsed = false
+                },
+            ) { change, amount ->
+                change.consume()
+                total += amount
+            }
+        }
+        .clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClickLabel = if (panelCollapsed) "Abrir o player" else "Recolher o player",
+        ) { panelCollapsed = !panelCollapsed }
+}
+
+/** Alça no topo do painel, indicando que dá para arrastar. */
+@Composable
+private fun PanelHandle() {
+    Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(width = 36.dp, height = 4.dp)
+                .background(MaterialTheme.colorScheme.outline, RoundedCornerShape(2.dp))
+        )
+    }
+}
+
+/** Só o nome, pequeno, e anterior / tocar-pausar / próximo. */
+@Composable
+private fun CollapsedPanel() {
+    val st by PlayerEngine.state.collectAsState()
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.panelToggle().padding(start = 16.dp, end = 8.dp, bottom = 4.dp)) {
+        PanelHandle()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                st.current?.name ?: "Nenhuma música selecionada",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (st.isFading) colors.primary else colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { PlayerEngine.previous() }) {
+                Icon(Icons.Default.SkipPrevious, "Anterior (com fade)", Modifier.size(26.dp))
+            }
+            FilledIconButton(onClick = { PlayerEngine.togglePlayPause() }, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    if (st.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    if (st.isPlaying) "Pausar com fade" else "Tocar com fade",
+                    Modifier.size(28.dp),
+                )
+            }
+            IconButton(onClick = { PlayerEngine.next() }) {
+                Icon(Icons.Default.SkipNext, "Próximo (com fade)", Modifier.size(26.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedPanel(onOpenSettings: () -> Unit) {
     val st by PlayerEngine.state.collectAsState()
     val colors = MaterialTheme.colorScheme
 
@@ -77,14 +174,10 @@ fun PlayerPanel(onOpenSettings: () -> Unit) {
     var dragging by remember(st.current?.uri, canSeek) { mutableStateOf<Float?>(null) }
     val shownMs = dragging?.let { (it * st.durationMs).toLong() } ?: st.positionMs
 
-    Surface(color = colors.surfaceContainerHigh) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-        ) {
-            // Nome + estado
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) {
+        // Alça + nome + estado: tocar ou arrastar para baixo recolhe o painel
+        Column(Modifier.panelToggle()) {
+            PanelHandle()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -117,81 +210,81 @@ fun PlayerPanel(onOpenSettings: () -> Unit) {
                     colors = AssistChipDefaults.assistChipColors(labelColor = colors.primary),
                 )
             }
+        }
 
-            // Posição: arrastar a bolinha avança ou volta na música
-            SlimSlider(
-                value = if (st.durationMs > 0) (shownMs.toFloat() / st.durationMs).coerceIn(0f, 1f) else 0f,
-                onValueChange = { dragging = it },
-                onValueChangeFinished = {
-                    dragging?.let { PlayerEngine.seekTo((it * st.durationMs).toLong()) }
-                    dragging = null
-                },
-                enabled = canSeek,
-                description = "Posição na música",
-                modifier = Modifier.fillMaxWidth(),
+        // Posição: arrastar a bolinha avança ou volta na música
+        SlimSlider(
+            value = if (st.durationMs > 0) (shownMs.toFloat() / st.durationMs).coerceIn(0f, 1f) else 0f,
+            onValueChange = { dragging = it },
+            onValueChangeFinished = {
+                dragging?.let { PlayerEngine.seekTo((it * st.durationMs).toLong()) }
+                dragging = null
+            },
+            enabled = canSeek,
+            description = "Posição na música",
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        // Controles grandes
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StopButton()
+            ModeButton(
+                icon = Icons.Default.Shuffle,
+                description = if (st.shuffle) "Ordem aleatória ligada" else "Ordem aleatória desligada",
+                on = st.shuffle,
+                onClick = { PlayerEngine.toggleShuffle() },
             )
-
-            // Controles grandes
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
+            IconButton(onClick = { PlayerEngine.previous() }, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Default.SkipPrevious, "Anterior (com fade)", Modifier.size(30.dp))
+            }
+            FilledIconButton(
+                onClick = { PlayerEngine.togglePlayPause() },
+                modifier = Modifier.size(60.dp),
             ) {
-                StopButton()
-                ModeButton(
-                    icon = Icons.Default.Shuffle,
-                    description = if (st.shuffle) "Ordem aleatória ligada" else "Ordem aleatória desligada",
-                    on = st.shuffle,
-                    onClick = { PlayerEngine.toggleShuffle() },
-                )
-                IconButton(onClick = { PlayerEngine.previous() }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.SkipPrevious, "Anterior (com fade)", Modifier.size(30.dp))
-                }
-                FilledIconButton(
-                    onClick = { PlayerEngine.togglePlayPause() },
-                    modifier = Modifier.size(60.dp),
-                ) {
-                    Icon(
-                        if (st.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        if (st.isPlaying) "Pausar com fade" else "Tocar com fade",
-                        Modifier.size(36.dp),
-                    )
-                }
-                IconButton(onClick = { PlayerEngine.next() }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.SkipNext, "Próximo (com fade)", Modifier.size(30.dp))
-                }
-                ModeButton(
-                    icon = when (st.repeatMode) {
-                        PlayerEngine.RepeatMode.ONE -> Icons.Default.RepeatOne
-                        PlayerEngine.RepeatMode.LIST -> Icons.Default.Repeat
-                        PlayerEngine.RepeatMode.OFF -> Icons.AutoMirrored.Filled.ArrowForward
-                    },
-                    description = st.repeatMode.label,
-                    on = st.repeatMode != PlayerEngine.RepeatMode.OFF,
-                    onClick = { PlayerEngine.cycleRepeatMode() },
-                )
-            }
-
-            // Volume
-            Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    Icons.AutoMirrored.Filled.VolumeUp, null,
-                    tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                SlimSlider(
-                    value = st.volume,
-                    onValueChange = { PlayerEngine.setVolume(it) },
-                    description = "Volume",
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    st.repeatMode.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
+                    if (st.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    if (st.isPlaying) "Pausar com fade" else "Tocar com fade",
+                    Modifier.size(36.dp),
                 )
             }
+            IconButton(onClick = { PlayerEngine.next() }, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Default.SkipNext, "Próximo (com fade)", Modifier.size(30.dp))
+            }
+            ModeButton(
+                icon = when (st.repeatMode) {
+                    PlayerEngine.RepeatMode.ONE -> Icons.Default.RepeatOne
+                    PlayerEngine.RepeatMode.LIST -> Icons.Default.Repeat
+                    PlayerEngine.RepeatMode.OFF -> Icons.AutoMirrored.Filled.ArrowForward
+                },
+                description = st.repeatMode.label,
+                on = st.repeatMode != PlayerEngine.RepeatMode.OFF,
+                onClick = { PlayerEngine.cycleRepeatMode() },
+            )
+        }
+
+        // Volume
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.AutoMirrored.Filled.VolumeUp, null,
+                tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            SlimSlider(
+                value = st.volume,
+                onValueChange = { PlayerEngine.setVolume(it) },
+                description = "Volume",
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                st.repeatMode.label,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+            )
         }
     }
 }
