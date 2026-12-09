@@ -33,6 +33,21 @@ arquivos **MP3 que já estão no celular**, baixa áudio do YouTube e permite mo
 - Pausa sozinho se o cabo P2/fone for desconectado (evita o som sair no alto-falante)
 - Opção "Manter tela ligada"
 - **Baixar áudio do YouTube** (botão ⬇ no topo, ou *Compartilhar → PlayerAll* no YouTube)
+- **Cortar música** (botão ✂ no topo): salva um trecho como música nova, sem mexer no original
+
+## Cortar música
+
+Toque em ✂ no topo, busque a música e toque nela.
+
+- **Escolher o trecho**: arraste as duas bolinhas da barra, ou ajuste *Início* e *Fim* em passos de 0,1 s e 1 s
+- **Prévia**: *Ouvir* toca a partir do início do trecho, ou os últimos 5 s antes do fim, e para sozinha no fim.
+  Com a prévia no ponto certo, *Usar … da prévia* marca ali o início ou o fim.
+  Enquanto uma música estiver tocando no app, a prévia fica desligada, para não sair no som do culto
+- **Fade no início e no fim**: sem, 1 s, 3 s ou 5 s. Mesmo com *Sem*, as pontas ganham um fade
+  curtíssimo, que evita o estalo do corte
+- *Cortar e salvar* grava o trecho como uma música nova (M4A) em `Music/PlayerAll`, que aparece em *Músicas*;
+  o arquivo original continua igual. No fim, dá para adicioná-la direto a uma lista
+- Funciona com MP3 e M4A; leva alguns segundos e pode ser feito com música tocando
 
 ## Baixar do YouTube
 
@@ -74,6 +89,7 @@ app/src/main/java/com/nico/padplayer/
 ├── PlayerApp.kt              inicialização
 ├── data/                  MP3 do celular, listas (JSON) e preferências
 ├── download/              áudio do YouTube: fila, yt-dlp, gravação e notificação
+├── trim/                  cortar música: escolha do trecho, fades e recodificação em M4A
 ├── update/                atualização do app pelas Releases do GitHub
 ├── player/PlayerEngine.kt    motor com 2 players: fade, crossfade, loop
 ├── player/PlayerService.kt   serviço em primeiro plano + notificação

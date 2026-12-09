@@ -48,13 +48,8 @@ class DownloadStore(private val app: Context) {
 
     suspend fun save(videoId: String, file: File, title: String, durationMs: Long): Track =
         withContext(Dispatchers.IO) {
-            val name = safeFileName(title) + ".m4a"
-            val uri = if (Build.VERSION.SDK_INT >= 29) insert(file, name) else copyAndScan(file, name)
-            // O Android pode ter mudado o nome, se já havia um igual
-            val fileName = app.contentResolver.query(uri, arrayOf("_display_name"), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null }
-                ?: throw IOException("Arquivo não indexado")
-            val track = Library.findDownloaded(app, fileName) ?: throw IOException("Arquivo não indexado")
+            val track = saveAudio(file, title)
+            val fileName = "${track.name}.m4a"
 
             val edit = prefs.edit()
             // O nome pode ter sido de outro vídeo, cujo arquivo foi apagado
@@ -63,6 +58,20 @@ class DownloadStore(private val app: Context) {
             edit.putString("video:$videoId", fileName).apply()
             if (track.durationMs > 0) track else track.copy(durationMs = durationMs)
         }
+
+    /**
+     * Copia um M4A para Music/PlayerAll com o nome [title] e devolve a música já indexada.
+     * Se o nome já existe, o Android acrescenta um número: nada é sobrescrito.
+     */
+    suspend fun saveAudio(file: File, title: String): Track = withContext(Dispatchers.IO) {
+        val name = safeFileName(title) + ".m4a"
+        val uri = if (Build.VERSION.SDK_INT >= 29) insert(file, name) else copyAndScan(file, name)
+        // O Android pode ter mudado o nome, se já havia um igual
+        val fileName = app.contentResolver.query(uri, arrayOf("_display_name"), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            ?: throw IOException("Arquivo não indexado")
+        Library.findDownloaded(app, fileName) ?: throw IOException("Arquivo não indexado")
+    }
 
     @RequiresApi(29)
     private fun insert(file: File, name: String): Uri {

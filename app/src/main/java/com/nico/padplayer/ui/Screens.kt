@@ -129,7 +129,7 @@ fun SongsScreen() {
     addTarget?.let { t -> AddToPlaylistDialog(listOf(t)) { addTarget = null } }
 }
 
-private fun filterTracks(tracks: List<Track>, query: String): List<Track> =
+internal fun filterTracks(tracks: List<Track>, query: String): List<Track> =
     if (query.isBlank()) tracks
     else tracks.filter {
         it.name.contains(query.trim(), ignoreCase = true) ||
@@ -137,7 +137,7 @@ private fun filterTracks(tracks: List<Track>, query: String): List<Track> =
     }
 
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit) {
+internal fun SearchField(value: String, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -513,7 +513,7 @@ private fun NameDialog(
 }
 
 @Composable
-private fun AddToPlaylistDialog(tracks: List<Track>, onDismiss: () -> Unit) {
+internal fun AddToPlaylistDialog(tracks: List<Track>, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val lists by PlaylistStore.playlists.collectAsState()
     var creating by remember { mutableStateOf(lists.isEmpty()) }
@@ -629,7 +629,7 @@ private fun PickTracksDialog(onDismiss: () -> Unit, onConfirm: (List<Track>) -> 
 // =================================================================== Auxiliares
 
 @Composable
-private fun EmptyMessage(text: String) {
+internal fun EmptyMessage(text: String) {
     CenterBox {
         Text(
             text,
@@ -641,6 +641,6 @@ private fun EmptyMessage(text: String) {
 }
 
 @Composable
-private fun CenterBox(content: @Composable () -> Unit) {
+internal fun CenterBox(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
 }

@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -130,6 +132,7 @@ fun PlayerApp(downloadLink: String?, onDownloadLinkChange: (String?) -> Unit) {
     var hasPermission by remember { mutableStateOf(hasAudioPermission(context)) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+    var trimming by rememberSaveable { mutableStateOf(false) }
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -142,13 +145,19 @@ fun PlayerApp(downloadLink: String?, onDownloadLinkChange: (String?) -> Unit) {
         if (!hasPermission) launcher.launch(requiredPermissions())
     }
 
-    Scaffold(
+    if (trimming) {
+        BackHandler { trimming = false }
+        TrimScreen(onClose = { trimming = false }, onOpenSettings = { showSettings = true })
+    } else Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("PlayerAll", fontWeight = FontWeight.SemiBold) },
                 actions = {
                     IconButton(onClick = { onDownloadLinkChange("") }) {
                         Icon(Icons.Default.Download, contentDescription = "Baixar do YouTube")
+                    }
+                    IconButton(onClick = { trimming = true }) {
+                        Icon(Icons.Default.ContentCut, contentDescription = "Cortar música")
                     }
                     IconButton(onClick = { if (hasPermission) Library.refresh(context) }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Procurar músicas de novo")
@@ -175,6 +184,7 @@ fun PlayerApp(downloadLink: String?, onDownloadLinkChange: (String?) -> Unit) {
             }
             UpdateBar()
             DownloadBar()
+            TrimBar()
             if (!hasPermission) {
                 PermissionMessage { launcher.launch(requiredPermissions()) }
             } else {

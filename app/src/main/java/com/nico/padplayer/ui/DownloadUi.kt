@@ -217,7 +217,7 @@ private fun FailuresDialog(s: Downloader.State, onDismiss: () -> Unit) {
 }
 
 /** Só o Android 8 e o 9 precisam de permissão para gravar em Music. */
-private fun canWriteMusic(context: Context): Boolean =
+internal fun canWriteMusic(context: Context): Boolean =
     Build.VERSION.SDK_INT >= 29 || ContextCompat.checkSelfPermission(
         context, Manifest.permission.WRITE_EXTERNAL_STORAGE
     ) == PackageManager.PERMISSION_GRANTED
