@@ -114,57 +114,9 @@ e chama funções deles. Não há ViewModel, injeção de dependência nem banco
 - Prefira soluções simples, sem dependências novas sem necessidade: o APK tem cerca de 20 MB,
   quase tudo do Python e do yt-dlp.
 
-## Próximos passos
+## Plano e próximos passos
 
-Remova cada item daqui quando estiver concluído.
-
-1. **Mais testes automatizados**: cobrir a troca de música (próxima apagada ou corrompida, toques rápidos),
-   o avanço na música, as operações das listas (`PlaylistStore`) e a lógica de fade/crossfade.
-2. **Testar o download do YouTube no celular** (feito e compilado, mas ainda não executado em um aparelho):
-   um vídeo, uma playlist com vídeo privado, "Compartilhar", cancelar, ficar sem internet no meio, baixar com
-   música tocando e a tela apagada, e avançar em um M4A baixado. Os erros do yt-dlp saem no logcat (`YtDlp`).
-3. **Testar as listas no celular** (feito e compilado, mas ainda não executado em um aparelho): arrastar do começo
-   ao fim de uma lista longa e de volta, arrastar a primeira linha visível, segurar a alça sem mover (nada muda),
-   remover uma e várias com confirmação, e fazer tudo isso com música tocando.
-4. **Testar a notificação no celular** (feita e compilada, mas ainda não executada em um aparelho): os cinco botões,
-   arrastar a barra (tocando, pausado e durante o fade), a volta ao início no loop, a capa com e sem internet,
-   a tela de bloqueio, os botões do fone e, se possível, um Android 12 ou anterior.
-5. **Testar a atualização pelo app no celular** (feita e compilada, mas ainda não executada em um aparelho): precisa de
-   duas versões publicadas com o `Updater`. Ver a permissão na primeira vez, cancelar a confirmação, ficar sem
-   internet no meio e começar a tocar durante o download (não pode instalar).
-6. **Testar o corte no celular** (feito e compilado, mas ainda não executado em um aparelho): cortar um MP3 e um M4A
-   baixado, conferir que o trecho começa e termina no ponto escolhido (sem estalo), os fades, cancelar no meio,
-   cortar com música tocando (sem engasgo no som), a prévia bloqueada com música tocando, girar a tela no editor
-   e, se possível, um Android 8 ou 9 (permissão para gravar). Os erros saem no logcat (`Trimmer`).
-7. **Testar o player recolhível no celular** (feito e compilado, mas ainda não executado em um aparelho): tocar e
-   arrastar a alça e o nome para recolher e abrir, conferir que os botões do modo recolhido não abrem o painel sem
-   querer, que a barra de tempo e o volume não recolhem, e que o estado se mantém ao ir e voltar de "Cortar música".
-
-8. **Testar a mudança de tom no celular** (feita e compilada, mas ainda não executada em um aparelho): subir e
-   descer tocando (sem corte nem estalo), mudar e avançar na música (os dois decks no mesmo tom), trocar de música
-   (cada uma com o seu tom), fechar e abrir o app (o tom continua salvo), qualidade em ±3 e ±6, e um MP3 e um M4A.
-9. **Testar as seções no celular** (feitas e compiladas, mas ainda não executadas em um aparelho): marcar tocando
-   (o ponto é o do toque), pular tocando e pausado, repetir um trecho várias vezes (a emenda soa bem, sem buraco),
-   repetir a última seção da música com *Seguir lista* (não pode avançar), soltar pela aba, pelo painel aberto e
-   pelo recolhido, trocar de música repetindo, editar e excluir, e repetir com o tom mudado.
-10. **Testar a velocidade no celular** (feita e compilada, mas ainda não executada em um aparelho): mudar tocando
-    (sem corte), 50% e 150% junto com o tom mudado, *Seguir lista* a 50% e a 150% (o crossfade começa no tempo certo
-    antes do fim), repetir trecho em velocidade alterada (a emenda continua no fim do trecho) e a barra da
-    notificação andando no ritmo certo.
-11. **Testar a detecção de BPM e tom no celular** (feita e compilada, mas ainda não executada em um aparelho): várias
-    músicas conhecidas (lenta, rápida, ao vivo, MP3 e M4A), conferindo BPM e tom; um pad (deve dar *Sem pulso claro*;
-    os limites `MIN_PULSE` e `MIN_ONSET_SD` de `BpmDetector` foram calibrados só com áudio sintético); analisar com
-    música tocando (sem engasgo no som), cancelar no meio e o tempo que leva numa música de 5 min.
-12. **Testar o click e a contagem no celular** (feitos e compilados, mas ainda não executados em um aparelho):
-    o click cai nas batidas do começo ao fim de músicas de estúdio (MP3 e M4A; se vier deslocado igual em todas,
-    ajustar `ONSET_DELAY_FRAMES`), seguir no avanço, na repetição de trecho, a 75% e 125% e com o tom mudado;
-    ligar e desligar tocando; *Click na esquerda/direita* num fone (música em mono do outro lado); a contagem
-    entrando na batida (tocar pela lista, pelo ▶ depois de parar), cancelar no meio com ▶ e com outra música,
-    e conferir que não há contagem no "seguir lista" nem por cima de outra música. Erros no logcat (`CountIn`).
-
-### Funções novas (ideias inspiradas no Moises, em ordem de prioridade)
-
-As funções novas entram na aba "Avançado". Nenhuma pendente no momento.
-
-Descartados por enquanto: separar instrumentos (modelos de IA de 80 a 300 MB e minutos por música no celular; o
-APK passaria de centenas de MB) e cifras/letras automáticas (precisão baixa sem IA pesada; erro ao vivo atrapalha).
+O que falta fazer e testar fica só em `docs/scope/scope.md` (fonte única; não liste pendências aqui).
+Siga o fluxo das skills: `/scope` para ver onde estamos e planejar, `/architect` quando há decisão a tomar,
+`/develop` para construir, `/check verify` (o roteiro de teste no celular de cada funcionalidade) e `/sync` no fim.
+Funções novas entram na aba "Avançado".
