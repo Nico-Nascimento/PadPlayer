@@ -98,7 +98,7 @@ object PlayerEngine {
         var fadeJob: Job? = null
     }
 
-    /** Troca pedida, com a nova música ainda carregando no deck inativo. */
+    /** Troca pedida, com a nova música carregando no deck inativo ou esperando ele se calar. */
     private class PendingSwitch(
         val queue: List<Track>,
         val queueId: String,
@@ -111,6 +111,9 @@ object PlayerEngine {
     ) {
         /** Decidido em [switchTo]: a música espera a contagem antes de entrar. */
         var countIn = false
+
+        /** Já está no deck inativo. Antes disso, o deck ainda toca a música que sai, em fade rápido. */
+        var loaded = false
     }
 
     private lateinit var app: Context
@@ -167,7 +170,8 @@ object PlayerEngine {
                         if (playbackState == Player.STATE_ENDED) onActiveEnded()
                         return
                     }
-                    val pending = pendingSwitch ?: return
+                    // Ainda não carregada: o aviso é da música que está saindo
+                    val pending = pendingSwitch?.takeIf { it.loaded } ?: return
                     when (playbackState) {
                         Player.STATE_READY ->
                             if (pending.countIn) startCountIn(pending) else completeSwitch(pending)
@@ -192,7 +196,7 @@ object PlayerEngine {
                         Toast.makeText(app, "Não foi possível tocar este arquivo", Toast.LENGTH_SHORT).show()
                         _state.update { it.copy(isPlaying = false) }
                     } else {
-                        pendingSwitch?.let { onSwitchFailed(it) }
+                        pendingSwitch?.takeIf { it.loaded }?.let { onSwitchFailed(it) }
                     }
                 }
             })
@@ -296,7 +300,6 @@ object PlayerEngine {
     private fun seekInternal(positionMs: Long) {
         val s = _state.value
         val d = decks[active]
-        val other = decks[1 - active]
         if (s.current == null || s.durationMs <= 0 || !d.player.isCurrentMediaItemSeekable) return
         // Outra música já está entrando
         if (pendingSwitch != null && pendingSwitch?.seekMs == null) return
@@ -314,17 +317,8 @@ object PlayerEngine {
             return
         }
 
-        val request = PendingSwitch(s.queue, s.queueId, s.queueName, s.index, auto = false, seekMs = target)
         _state.update { it.copy(positionMs = target) }
-        if (other.fadeJob != null) {
-            // O outro deck ainda soa (crossfade em andamento): sai rápido, sem corte seco
-            fade(other, 0f, QUICK_FADE_MS) {
-                other.player.stop()
-                if (_state.value.isPlaying) switchTo(request)
-            }
-        } else {
-            switchTo(request)
-        }
+        switchTo(PendingSwitch(s.queue, s.queueId, s.queueName, s.index, auto = false, seekMs = target))
     }
 
     /** Para com fade-out e libera o serviço. */
@@ -469,13 +463,33 @@ object PlayerEngine {
     /**
      * Carrega a nova música em silêncio no deck inativo. A atual continua como está:
      * o crossfade só começa em [completeSwitch], quando a nova está pronta.
+     * Se o deck inativo ainda soa (crossfade em andamento), ele sai rápido antes, sem corte seco.
      */
     private fun switchTo(request: PendingSwitch) {
         val newDeck = decks[1 - active]
-        val uri = request.queue[request.index].uri
         // Decidido antes de parar o deck: a contagem só vale começando do silêncio
         request.countIn = wantsCountIn(request)
         stopCountIn()
+        if (newDeck.fadeJob == null) {
+            loadPending(request)
+            return
+        }
+        // Toques seguidos: a saída rápida já começou, e só a última música pedida entra
+        val leaving = pendingSwitch?.loaded == false
+        pendingSwitch = request
+        if (!leaving) {
+            fade(newDeck, 0f, QUICK_FADE_MS) {
+                newDeck.player.stop()
+                // null se o usuário desistiu da troca nesse meio tempo
+                pendingSwitch?.let { loadPending(it) }
+            }
+        }
+        ensureService()
+    }
+
+    private fun loadPending(request: PendingSwitch) {
+        val newDeck = decks[1 - active]
+        val uri = request.queue[request.index].uri
         pendingSwitch = null
         cancelFade(newDeck)
         updateFading()
@@ -485,6 +499,7 @@ object PlayerEngine {
         newDeck.player.repeatMode = repeatModeFor(_state.value.repeatMode)
         newDeck.player.playbackParameters = paramsFor(uri)
         updateClickGrid(newDeck)
+        request.loaded = true
         pendingSwitch = request
         newDeck.player.prepare()
         // Já em play (volume 0) para manter o wake lock enquanto carrega. Com contagem, espera parado:
@@ -599,10 +614,11 @@ object PlayerEngine {
     }
 
     private fun cancelPendingSwitch() {
-        if (pendingSwitch == null) return
+        val pending = pendingSwitch ?: return
         stopCountIn()
         pendingSwitch = null
-        decks[1 - active].player.stop()
+        // Não carregada: o deck ainda toca a música que sai, e o fade dela termina sozinho
+        if (pending.loaded) decks[1 - active].player.stop()
     }
 
     private fun isActiveSilent(): Boolean {

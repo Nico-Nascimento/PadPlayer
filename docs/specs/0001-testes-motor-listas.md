@@ -170,7 +170,7 @@ Classe nova em vez de `object` com init de teste: com um `object`, todo teste di
 - **Um deck só**: dois decks soando só quando `State.isFading` é verdadeiro (conferido depois de `runCurrent()`).
 - **Fila e índice**: `State.queue` e `State.index`, comparados por valor, só mudam no mesmo passo em que `activeDeck` troca, e depois disso o deck ativo tem a `uri` de `State.current`. Um seek reescreve a mesma fila e o mesmo índice, e isso não conta como mudança.
 
-**Bug conhecido que o checador vai achar**: "próxima" ou "anterior" durante um crossfade chamam `switchTo()`, que faz `stop()` e `volume = 0f` no deck inativo, e esse deck ainda é a música que está saindo em fade. Ela é cortada seco. Só o `seekInternal` tem a saída rápida (`QUICK_FADE_MS`). Pela **AC-18**, o teste que mostra isso entra com `@Ignore` e o bug vai para o scope e para `/debug`; a refatoração não o corrige.
+**Bug já corrigido (scope 16)**: "próxima" ou "anterior" durante um crossfade davam `stop()` no deck que ainda saía em fade, um corte seco. Agora `switchTo()` espera uma saída rápida (`QUICK_FADE_MS`) com a troca pendente (`PendingSwitch.loaded` falso). O teste desse caso entra sem `@Ignore`, e a refatoração precisa manter esse comportamento.
 - Nenhuma exceção escapa do motor (o `runTest` falha se escapar).
 
 **Security model**: não se aplica; tudo roda local, sem dados de usuário.
@@ -223,4 +223,4 @@ Ordem de Skateboard: primeiro o que já protege as Releases sozinho, depois a re
 ## Follow-up
 
 - [ ] Atualizar o CLAUDE.md (arquitetura do motor e lista de testes) no `/sync` depois da construção.
-- [ ] Bugs que os testes acharem viram linhas no scope para `/debug`, cada um com seu teste ainda `@Ignore`. O primeiro já é conhecido: "próxima"/"anterior" durante um crossfade cortam seco a música que está saindo.
+- [ ] Bugs que os testes acharem viram linhas no scope para `/debug`, cada um com seu teste ainda `@Ignore`.

@@ -34,6 +34,8 @@ e chama funções deles. Não há ViewModel, injeção de dependência nem banco
 
 - `PlayerEngine`: dois ExoPlayers ("decks"). `switchTo()` prepara o deck inativo em volume 0
   (`pendingSwitch`); só quando ele fica pronto `completeSwitch()` o torna ativo e cruza os fades.
+  Se o deck inativo ainda soa (crossfade em andamento), a troca espera um fade rápido dele
+  (`PendingSwitch.loaded` falso até carregar): nunca dê `stop()` num deck soando.
   Se falhar, `onSwitchFailed()` mantém o atual. Fila e índice do `State` só mudam na troca concluída.
   `seekTo()` usa o mesmo caminho quando está tocando (mesma música no outro deck, `seekMs`), com fade curto;
   pausado, muda a posição direto no deck ativo.
