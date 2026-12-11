@@ -21,9 +21,14 @@ import kotlin.math.abs
  *
  * Desligado, só copia o som. Sai sempre em estéreo; formatos que não sejam 16 bits mono ou estéreo
  * passam direto, sem click.
+ *
+ * [fixed] é para exportar a faixa: click sempre ligado, sem seguir os ajustes ao vivo de [Click].
  */
 @OptIn(UnstableApi::class)
-class ClickProcessor : BaseAudioProcessor() {
+class ClickProcessor(private val fixed: Mix? = null) : BaseAudioProcessor() {
+
+    /** Volume e saída do click. */
+    data class Mix(val gain: Float, val output: Metronome.Output)
 
     /** Batidas da música que está neste deck. */
     data class Grid(val bpm: Double, val beatMs: Double)
@@ -74,9 +79,9 @@ class ClickProcessor : BaseAudioProcessor() {
         }
 
         val g = grid
-        val output = Click.output.value
-        val on = synced && g != null && Click.enabled.value
-        val gain = Click.gain.value
+        val output = fixed?.output ?: Click.output.value
+        val on = synced && g != null && (fixed != null || Click.enabled.value)
+        val gain = fixed?.gain ?: Click.gain.value
         if (on && waveRate != rate) {
             wave = Metronome.clickWave(rate)
             waveRate = rate

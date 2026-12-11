@@ -19,6 +19,14 @@ data class SongAnalysis(
     /** BPM ouvido com a velocidade [speedPercent] aplicada. */
     fun bpmAt(speedPercent: Int): Int? = bpm?.let { (it * speedPercent / 100).roundToInt() }
 
+    /**
+     * BPM digitado pelo usuário. As batidas do click continuam saindo do mesmo ponto; numa música "sem pulso
+     * claro" não há ponto detectado, e elas começam no início da música. Uma análise antiga (com BPM, sem
+     * batida) continua pedindo uma nova detecção.
+     */
+    fun withBpm(value: Double): SongAnalysis =
+        copy(bpm = value, beatMs = beatMs ?: if (bpm == null) 0.0 else null)
+
     /** Troca o tom pela segunda opção. */
     fun swapKey(): SongAnalysis = if (altKey == null) this else copy(key = altKey, altKey = key)
 
@@ -47,6 +55,14 @@ data class SongAnalysis(
 
     companion object {
         private const val VERSION = "1"
+
+        /** "120" ou "72,5": no máximo uma casa, a mesma forma na tela e no campo de edição. */
+        fun formatBpm(bpm: Double): String =
+            String.format(Locale.ROOT, "%.1f", bpm).removeSuffix(".0").replace('.', ',')
+
+        /** BPM digitado, com vírgula ou ponto; null se não for um número dentro dos limites. */
+        fun parseBpm(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()
+            ?.takeIf { it in BpmDetector.MIN_ALLOWED..BpmDetector.MAX_ALLOWED }
 
         /** Texto ilegível vira null: a música só aparece como "não analisada". */
         fun decode(text: String): SongAnalysis? {

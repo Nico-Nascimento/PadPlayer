@@ -1,5 +1,9 @@
 package com.nico.padplayer.ui
 
+import android.Manifest
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -49,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,12 +65,18 @@ import com.nico.padplayer.data.Marker
 import com.nico.padplayer.data.Section
 import com.nico.padplayer.data.Sections
 import com.nico.padplayer.data.SongSettings
+import com.nico.padplayer.data.Track
 import com.nico.padplayer.player.Click
+import com.nico.padplayer.player.ClickProcessor
 import com.nico.padplayer.player.CountIn
 import com.nico.padplayer.player.Metronome
 import com.nico.padplayer.player.PlayerEngine
 import com.nico.padplayer.player.Tempo
 import com.nico.padplayer.player.Transpose
+import com.nico.padplayer.trim.SongEffects
+import com.nico.padplayer.trim.Trimmer
+import com.nico.padplayer.trim.exportChanges
+import com.nico.padplayer.trim.exportName
 import com.nico.padplayer.trim.formatCutTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -123,6 +135,107 @@ fun AdvancedScreen() {
             speed = speeds[current.uri] ?: Tempo.NORMAL,
         )
         ClickCard(current.uri, analyses[current.uri])
+        ExportCard(
+            track = current,
+            semitones = pitches[current.uri] ?: 0,
+            speed = speeds[current.uri] ?: Tempo.NORMAL,
+            analysis = analyses[current.uri],
+        )
+    }
+}
+
+// ------------------------------------------------------------------ exportar
+
+@Composable
+private fun ExportCard(track: Track, semitones: Int, speed: Int, analysis: SongAnalysis?) {
+    val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val trim by Trimmer.state.collectAsState()
+    val working = trim as? Trimmer.State.Working
+    val gain by Click.gain.collectAsState()
+    val output by Click.output.collectAsState()
+    // Começa desligado em cada música: um click gravado sem querer sairia na mesa de som
+    var withClick by remember(track.uri) { mutableStateOf(false) }
+    var naming by remember(track.uri) { mutableStateOf(false) }
+
+    val bpm = analysis?.bpm
+    val beatMs = analysis?.beatMs
+    val click = if (withClick && bpm != null && beatMs != null) {
+        SongEffects.Click(ClickProcessor.Grid(bpm, beatMs), ClickProcessor.Mix(gain, output))
+    } else null
+    val changes = exportChanges(semitones, speed, click != null)
+
+    val permission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) naming = true
+        else Toast.makeText(context, "Sem permissão para salvar no celular", Toast.LENGTH_LONG).show()
+    }
+
+    Surface(color = colors.surfaceContainer, shape = MaterialTheme.shapes.large) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text("Exportar faixa", fontWeight = FontWeight.Medium)
+            Text(
+                "Salva a música inteira, com o tom e a velocidade escolhidos acima, como uma música nova (M4A) " +
+                    "em Music/PlayerAll. O arquivo original não muda.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            if (analysis?.hasBeat == true) {
+                SwitchRow(
+                    "Incluir o click",
+                    withClick,
+                    "Com o volume e a saída escolhidos em “Click e contagem”.",
+                ) { withClick = it }
+            }
+            Text(
+                if (changes.isEmpty()) "Mude o tom ou a velocidade para exportar."
+                else "Vai sair com: ${changes.joinToString(" · ")}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (changes.isEmpty()) colors.onSurfaceVariant else colors.primary,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+            FilledTonalButton(
+                onClick = {
+                    if (canWriteMusic(context)) naming = true
+                    else permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                },
+                enabled = changes.isNotEmpty() && working == null,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Exportar faixa alterada") }
+            working?.let { NoteText("${it.kind.working} ${(it.progress * 100).roundToInt()}%") }
+        }
+    }
+
+    if (naming) {
+        var name by remember { mutableStateOf(exportName(track.name, semitones, speed, click != null)) }
+        AlertDialog(
+            onDismissRequest = { naming = false },
+            title = { Text("Exportar faixa") },
+            text = {
+                Column {
+                    Text("Vai sair com: ${changes.joinToString(" · ")}")
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Nome da música nova") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        naming = false
+                        Trimmer.export(context, track, SongEffects(semitones, speed, click), name.trim())
+                    },
+                    enabled = name.isNotBlank() && working == null,
+                ) { Text("Exportar") }
+            },
+            dismissButton = { TextButton(onClick = { naming = false }) { Text("Cancelar") } },
+        )
     }
 }
 
@@ -246,7 +359,7 @@ private fun NoteText(text: String) {
 }
 
 @Composable
-private fun SwitchRow(title: String, checked: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, checked: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -283,7 +396,7 @@ private fun AnalysisCard(uri: String, analysis: SongAnalysis?, semitones: Int, s
             Text("BPM e tom", fontWeight = FontWeight.Medium)
             Text(
                 "Calculados no celular, a partir do arquivo. O BPM costuma acertar (às vezes vem o dobro ou a " +
-                    "metade: corrija com ÷2 e ×2); o tom pode errar em músicas que mudam de tom.",
+                    "metade: corrija com ÷2 e ×2, ou use “Editar BPM”); o tom pode errar em músicas que mudam de tom.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
@@ -345,10 +458,21 @@ private fun AnalysisCard(uri: String, analysis: SongAnalysis?, semitones: Int, s
 private fun BpmHalf(uri: String, analysis: SongAnalysis, speed: Int, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val bpm = analysis.bpm
+    var editing by remember(uri) { mutableStateOf(false) }
+    if (editing) {
+        BpmDialog(
+            bpm = bpm,
+            onDismiss = { editing = false },
+            onSave = {
+                SongSettings.setAnalysis(uri, analysis.withBpm(it))
+                editing = false
+            },
+        )
+    }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("BPM", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         Text(
-            bpm?.roundToInt()?.toString() ?: "—",
+            bpm?.let { SongAnalysis.formatBpm(it) } ?: "—",
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.SemiBold,
         )
@@ -359,6 +483,7 @@ private fun BpmHalf(uri: String, analysis: SongAnalysis, speed: Int, modifier: M
                 color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            TextButton(onClick = { editing = true }) { Text("Digitar BPM") }
             return@Column
         }
         if (speed != Tempo.NORMAL) {
@@ -382,7 +507,48 @@ private fun BpmHalf(uri: String, analysis: SongAnalysis, speed: Int, modifier: M
                 contentPadding = small,
             ) { Text("×2") }
         }
+        TextButton(onClick = { editing = true }) { Text("Editar BPM") }
     }
+}
+
+/** BPM digitado pelo usuário, na velocidade original da música. */
+@Composable
+private fun BpmDialog(bpm: Double?, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
+    val initial = remember { bpm?.let { SongAnalysis.formatBpm(it) } ?: "" }
+    var text by remember { mutableStateOf(initial) }
+    val value = SongAnalysis.parseBpm(text)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("BPM da música") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(7) },
+                    label = { Text("BPM") },
+                    singleLine = true,
+                    isError = text.isNotBlank() && value == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    supportingText = {
+                        Text(
+                            "De ${BpmDetector.MIN_ALLOWED.roundToInt()} a ${BpmDetector.MAX_ALLOWED.roundToInt()}, " +
+                                "na velocidade normal (100%). Aceita decimais: 72,5."
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                NoteText("O click e a contagem seguem este BPM. “Detectar de novo” volta ao automático.")
+            }
+        },
+        confirmButton = {
+            TextButton(
+                // Sem mudança, mantém o detectado: ele tem mais casas do que as mostradas
+                onClick = { if (text == initial) onDismiss() else value?.let(onSave) },
+                enabled = value != null,
+            ) { Text("Salvar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
 }
 
 @Composable

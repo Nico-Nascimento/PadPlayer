@@ -22,6 +22,14 @@ object Settings {
         get() = prefs.getFloat("fade_seconds", 4f)
         set(v) = prefs.edit().putFloat("fade_seconds", v).apply()
 
+    var fadeOnPause: Boolean
+        get() = prefs.getBoolean("fade_on_pause", true)
+        set(v) = prefs.edit().putBoolean("fade_on_pause", v).apply()
+
+    var fadeOnSkip: Boolean
+        get() = prefs.getBoolean("fade_on_skip", true)
+        set(v) = prefs.edit().putBoolean("fade_on_skip", v).apply()
+
     var volume: Float
         get() = prefs.getFloat("volume", 1f)
         set(v) = prefs.edit().putFloat("volume", v).apply()

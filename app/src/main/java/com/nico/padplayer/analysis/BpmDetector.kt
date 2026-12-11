@@ -92,7 +92,7 @@ object BpmDetector {
     /** O BPM dobrado ou pela metade, quando a detecção pegou o dobro ou a metade da batida. */
     fun times(bpm: Double, factor: Double): Double = (bpm * factor).coerceIn(MIN_ALLOWED, MAX_ALLOWED)
 
-    /** Limites do BPM corrigido com ×2 e ÷2. */
+    /** Limites do BPM corrigido com ×2 e ÷2 ou digitado. */
     const val MIN_ALLOWED = 25.0
     const val MAX_ALLOWED = 440.0
 }

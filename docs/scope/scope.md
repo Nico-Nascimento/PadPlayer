@@ -18,18 +18,22 @@ _Estas são recomendações para manter a construção organizada, não obrigaç
 | 1 | Player base: músicas do celular, listas, fade e crossfade | Base | existing |
 | 2 | Avanço na música e listas protegidas | Base | existing |
 | 3 | Compilação e Release pelo GitHub Actions | Base | existing |
-| 4 | Baixar áudio do YouTube | Slice 1 | in-progress |
-| 5 | Nova edição das listas (arrastar, remover várias) | Slice 2 | in-progress |
-| 6 | Player na notificação e ordem aleatória | Slice 2 | in-progress |
-| 7 | Atualização pelo próprio app | Slice 3 | in-progress |
-| 8 | Cortar música | Slice 4 | in-progress |
-| 9 | Player recolhível | Slice 5 | in-progress |
-| 10 | Seções: pular e repetir trechos | Slice 6 | in-progress |
-| 11 | Mudar o tom | Slice 6 | in-progress |
-| 12 | Mudar a velocidade | Slice 6 | in-progress |
-| 13 | Detecção de BPM e tom | Slice 6 | in-progress |
-| 14 | Click e contagem | Slice 6 | in-progress |
-| 15 | Mais testes automatizados | Slice 7 | planned |
+| 4 | Baixar áudio do YouTube | Slice 1 | done |
+| 5 | Nova edição das listas (arrastar, remover várias) | Slice 2 | done |
+| 6 | Player na notificação e ordem aleatória | Slice 2 | done |
+| 7 | Atualização pelo próprio app | Slice 3 | done |
+| 8 | Cortar música | Slice 4 | done |
+| 9 | Player recolhível | Slice 5 | done |
+| 10 | Seções: pular e repetir trechos | Slice 6 | done |
+| 11 | Mudar o tom | Slice 6 | done |
+| 12 | Mudar a velocidade | Slice 6 | done |
+| 13 | Detecção de BPM e tom | Slice 6 | done |
+| 14 | Click e contagem | Slice 6 | done |
+| 15 | Mais testes automatizados | Slice 7 | in-progress |
+| 16 | Próxima durante o crossfade sem corte seco | Slice 7 | planned |
+| 17 | Exportar a faixa alterada | Slice 8 | in-progress |
+| 18 | Editar o BPM | Slice 8 | in-progress |
+| 19 | Escolher onde há fade | Slice 8 | in-progress |
 
 ## Base
 
@@ -44,110 +48,150 @@ Cada push na `main` compila com R8 e publica uma Release com o `PlayerAll.apk`, 
 
 ## Slice 1: Baixar do YouTube
 
-### 4. Baixar áudio do YouTube · in-progress
+### 4. Baixar áudio do YouTube · done
 Baixar só o áudio de um vídeo ou de uma playlist (que vira lista), também por *Compartilhar*, em segundo plano e sem atrapalhar a música.
 **Done when:** vídeo e playlist baixam no celular, falhas não param os outros, cancelar e ficar sem internet terminam sem travar, e baixar com música tocando e a tela apagada não engasga o som.
 code in `download/`, `ui/DownloadUi.kt`
 - [x] Build it: `/develop baixar áudio do YouTube` (feito antes do scope)
-- [ ] Verify it no celular: `/check verify baixar áudio do YouTube`
+- [x] Verify it no celular: `/check verify baixar áudio do YouTube`
   - Roteiro: um vídeo, uma playlist com vídeo privado, "Compartilhar", cancelar, ficar sem internet no meio, baixar com música tocando e a tela apagada, e avançar em um M4A baixado. Os erros do yt-dlp saem no logcat (`YtDlp`).
 
 ## Slice 2: Listas e notificação
 
-### 5. Nova edição das listas (arrastar, remover várias) · in-progress
+### 5. Nova edição das listas (arrastar, remover várias) · done
 Mudar a ordem arrastando pela alça, remover uma ou várias com confirmação, sem confundir músicas repetidas na mesma lista.
 **Done when:** arrastar em lista longa e remover funcionam com música tocando, e nada muda sem querer.
 code in `data/PlaylistRows.kt`, `ui/DragReorder.kt`, `ui/Screens.kt`
 - [x] Build it: `/develop nova edição das listas` (feito antes do scope)
-- [ ] Verify it no celular: `/check verify nova edição das listas`
+- [x] Verify it no celular: `/check verify nova edição das listas`
   - Roteiro: arrastar do começo ao fim de uma lista longa e de volta, arrastar a primeira linha visível, segurar a alça sem mover (nada muda), remover uma e várias com confirmação, e fazer tudo isso com música tocando.
 
-### 6. Player na notificação e ordem aleatória · in-progress
+### 6. Player na notificação e ordem aleatória · done
 Controlar o app com a tela apagada (capa, barra de tempo, cinco botões) e tocar a lista em ordem aleatória sem embaralhar a fila.
 **Done when:** os botões e a barra da notificação funcionam tocando, pausado e no fade, na tela de bloqueio e pelo fone; a capa aparece com e sem internet.
 code in `player/PlayerService.kt`, `player/PlayOrder.kt`, `download/Covers.kt`
 - [x] Build it: `/develop player na notificação` (feito antes do scope)
-- [ ] Verify it no celular: `/check verify player na notificação`
+- [x] Verify it no celular: `/check verify player na notificação`
   - Roteiro: os cinco botões, arrastar a barra (tocando, pausado e durante o fade), a volta ao início no loop, a capa com e sem internet, a tela de bloqueio, os botões do fone e, se possível, um Android 12 ou anterior.
 
 ## Slice 3: Atualização
 
-### 7. Atualização pelo próprio app · in-progress
+### 7. Atualização pelo próprio app · done
 Avisar de versão nova, baixar e instalar só com o toque do usuário e nunca com música tocando.
 **Done when:** a atualização de uma Release para a seguinte instala no celular, e com música tocando ela não acontece.
 code in `update/`, `ui/UpdateUi.kt`
 - [x] Build it: `/develop atualização pelo app` (feito antes do scope)
-- [ ] Verify it no celular: `/check verify atualização pelo app`
+- [x] Verify it no celular: `/check verify atualização pelo app`
   - Roteiro (precisa de duas versões publicadas com o `Updater`): ver a permissão na primeira vez, cancelar a confirmação, ficar sem internet no meio e começar a tocar durante o download (não pode instalar).
 
 ## Slice 4: Cortar música
 
-### 8. Cortar música · in-progress
+### 8. Cortar música · done
 Salvar um trecho de uma música como música nova (M4A), com fades nas pontas, sem tocar no original.
 **Done when:** o trecho começa e termina no ponto escolhido sem estalo, e cortar com música tocando não engasga o som.
 code in `trim/`, `ui/TrimUi.kt`
 - [x] Build it: `/develop cortar música` (feito antes do scope)
-- [ ] Verify it no celular: `/check verify cortar música`
+- [x] Verify it no celular: `/check verify cortar música`
   - Roteiro: cortar um MP3 e um M4A baixado, conferir que o trecho começa e termina no ponto escolhido (sem estalo), os fades, cancelar no meio, cortar com música tocando (sem engasgo no som), a prévia bloqueada com música tocando, girar a tela no editor e, se possível, um Android 8 ou 9 (permissão para gravar). Os erros saem no logcat (`Trimmer`).
 
 ## Slice 5: Player recolhível
 
-### 9. Player recolhível · in-progress
+### 9. Player recolhível · done
 Recolher o painel do player para ver mais da lista, deixando anterior, tocar/pausar e próximo à mão.
 **Done when:** recolher e abrir funcionam por toque e arraste, sem abrir ou recolher sem querer.
 code in `ui/PlayerPanel.kt`
 - [x] Build it: `/develop player recolhível` (feito antes do scope)
-- [ ] Verify it no celular: `/check verify player recolhível`
+- [x] Verify it no celular: `/check verify player recolhível`
   - Roteiro: tocar e arrastar a alça e o nome para recolher e abrir, conferir que os botões do modo recolhido não abrem o painel sem querer, que a barra de tempo e o volume não recolhem, e que o estado se mantém ao ir e voltar de "Cortar música".
 
 ## Slice 6: Aba Avançado
 
-### 10. Seções: pular e repetir trechos · in-progress
+### 10. Seções: pular e repetir trechos · done
 Marcar as partes da música (Intro, Verso, Refrão…), pular para elas ao vivo e repetir um trecho até soltar.
 **Done when:** a emenda da repetição soa bem, sem buraco, e repetir com *Seguir lista* nunca avança para a próxima.
 code in `data/Sections.kt`, `data/SongSettings.kt`, `ui/AdvancedScreen.kt`
 - [x] Build it: `/develop seções` (feito antes do scope)
-- [ ] Verify it no celular: `/check verify seções`
+- [x] Verify it no celular: `/check verify seções`
   - Roteiro: marcar tocando (o ponto é o do toque), pular tocando e pausado, repetir um trecho várias vezes (a emenda soa bem, sem buraco), repetir a última seção da música com *Seguir lista* (não pode avançar), soltar pela aba, pelo painel aberto e pelo recolhido, trocar de música repetindo, editar e excluir, e repetir com o tom mudado.
 
-### 11. Mudar o tom · in-progress
+### 11. Mudar o tom · done
 Subir ou descer até 6 semitons sem mudar a velocidade, salvo por música.
 **Done when:** mudar o tom tocando não corta nem estala, e cada música guarda o seu tom depois de fechar o app.
 code in `player/Transpose.kt`, `player/PlayerEngine.kt`
 - [x] Build it: `/develop mudar o tom` (feito antes do scope)
-- [ ] Verify it no celular: `/check verify mudar o tom`
+- [x] Verify it no celular: `/check verify mudar o tom`
   - Roteiro: subir e descer tocando (sem corte nem estalo), mudar e avançar na música (os dois decks no mesmo tom), trocar de música (cada uma com o seu tom), fechar e abrir o app (o tom continua salvo), qualidade em ±3 e ±6, e um MP3 e um M4A.
 
-### 12. Mudar a velocidade · in-progress
+### 12. Mudar a velocidade · done
 Tocar de 50% a 150% sem mudar o tom, salvo por música, útil sobretudo no ensaio.
 **Done when:** mudar tocando não corta, e *Seguir lista*, repetição de trecho e a barra da notificação continuam no tempo certo em qualquer velocidade.
 code in `player/Tempo.kt`, `player/PlayerEngine.kt`
 - [x] Build it: `/develop mudar a velocidade` (feito antes do scope)
-- [ ] Verify it no celular: `/check verify mudar a velocidade`
+- [x] Verify it no celular: `/check verify mudar a velocidade`
   - Roteiro: mudar tocando (sem corte), 50% e 150% junto com o tom mudado, *Seguir lista* a 50% e a 150% (o crossfade começa no tempo certo antes do fim), repetir trecho em velocidade alterada (a emenda continua no fim do trecho) e a barra da notificação andando no ritmo certo.
 
-### 13. Detecção de BPM e tom · in-progress
+### 13. Detecção de BPM e tom · done
 Analisar o arquivo no próprio celular, sem internet, e mostrar o BPM e o tom da música.
 **Done when:** músicas conhecidas dão BPM e tom certos (ou a metade/dobro, corrigível), um pad dá *Sem pulso claro*, e analisar com música tocando não engasga o som.
 code in `analysis/`
 - [x] Build it: `/develop detecção de BPM e tom` (feito antes do scope)
-- [ ] Verify it no celular: `/check verify detecção de BPM e tom`
+- [x] Verify it no celular: `/check verify detecção de BPM e tom`
   - Roteiro: várias músicas conhecidas (lenta, rápida, ao vivo, MP3 e M4A), conferindo BPM e tom; um pad (deve dar *Sem pulso claro*; os limites `MIN_PULSE` e `MIN_ONSET_SD` de `BpmDetector` foram calibrados só com áudio sintético); analisar com música tocando (sem engasgo no som), cancelar no meio e o tempo que leva numa música de 5 min.
 
-### 14. Click e contagem · in-progress
+### 14. Click e contagem · done
 Um click em cada batida junto com a música (opcionalmente num lado só, para o fone do baterista) e uma contagem antes de a música entrar.
 **Done when:** o click cai nas batidas do começo ao fim de músicas de estúdio, e a contagem entra na batida sem nunca soar por cima de outra música nem no "seguir lista".
 code in `player/Click.kt`, `player/ClickProcessor.kt`, `player/CountIn.kt`, `player/Metronome.kt`
 - [x] Build it: `/develop click e contagem` (feito antes do scope)
-- [ ] Verify it no celular: `/check verify click e contagem`
+- [x] Verify it no celular: `/check verify click e contagem`
   - Roteiro: o click cai nas batidas do começo ao fim de músicas de estúdio (MP3 e M4A; se vier deslocado igual em todas, ajustar `ONSET_DELAY_FRAMES`), seguir no avanço, na repetição de trecho, a 75% e 125% e com o tom mudado; ligar e desligar tocando; *Click na esquerda/direita* num fone (música em mono do outro lado); a contagem entrando na batida (tocar pela lista, pelo ▶ depois de parar), cancelar no meio com ▶ e com outra música, e conferir que não há contagem no "seguir lista" nem por cima de outra música. Erros no logcat (`CountIn`).
 
 ## Slice 7: Qualidade
 
-### 15. Mais testes automatizados · needs a decision
+### 15. Mais testes automatizados · in-progress
 Cobrir no PC o que hoje só se testa no celular: a troca de música (próxima apagada ou corrompida, toques rápidos), o avanço na música, as operações das listas (`PlaylistStore`) e a lógica de fade e crossfade.
 **Done when:** essas regras rodam em `testDebugUnitTest` sem celular, e uma mudança que quebre a troca ou o fade falha num teste.
-- [ ] Design it (spec): `/architect mais testes automatizados` (como testar o `PlayerEngine` sem o ExoPlayer de verdade)
+spec [0001](../specs/0001-testes-motor-listas.md)
+- [x] Design it (spec): `/architect mais testes automatizados` (como testar o `PlayerEngine` sem o ExoPlayer de verdade)
+- [ ] Build it: `/develop mais testes automatizados`
+  - [ ] Testes no CI e testes das listas (`PlaylistStore`): AC-14, AC-15, AC-16
+  - [ ] Refatoração sem mudança de comportamento (`PlayerCore`, `Deck`, `PlayerEnv`): AC-17
+  - [ ] Base dos testes (deck falso, relógio virtual, checador) e testes da troca e do fade: AC-1 a AC-9
+  - [ ] Testes do avanço, da repetição, da velocidade e da contagem; bugs achados com `@Ignore`: AC-10 a AC-13, AC-18
+- [ ] Verify it no celular: `/check verify mais testes automatizados`
+  - Roteiro: o roteiro curto do passo 10 do `## Build plan` do spec, antes do push da refatoração.
+
+### 16. Próxima durante o crossfade sem corte seco · planned
+from spec 0001. Apertar "próxima" ou "anterior" durante um crossfade corta seco a música que ainda está saindo, porque `switchTo()` para o deck inativo sem fade (só o seek tem a saída rápida).
+**Done when:** o teste `@Ignore` desse caso, escrito na funcionalidade 15, passa sem o `@Ignore`, e no celular a música que sai some em fade.
+- [ ] Fix it: `/debug próxima durante o crossfade`
+- [ ] Verify it no celular: `/check verify próxima durante o crossfade`
+
+## Slice 8: Faixa alterada e fades
+
+### 17. Exportar a faixa alterada · in-progress
+Salvar a música inteira como música nova (M4A) com o tom e a velocidade escolhidos e, opcionalmente, com o click, sem tocar no original.
+**Done when:** a faixa exportada soa igual ao que o app toca com os mesmos ajustes, do começo ao fim, e exportar com música tocando não engasga o som.
+code in `trim/SongEffects.kt`, `trim/`, `ui/AdvancedScreen.kt`
+- [x] Build it: `/develop exportar a faixa alterada`
+- [ ] Verify it no celular: `/check verify exportar a faixa alterada`
+  - Roteiro: exportar um MP3 e um M4A só com o tom, só com a velocidade e com os dois; conferir o começo e o fim (nada cortado), a duração e o nome; com o click, conferir que ele cai nas batidas do começo ao fim e a saída num lado só; uma música em mono; cancelar no meio; exportar com outra música tocando (sem engasgo); adicionar à lista pelo aviso; o tempo que leva numa música de 5 min e, se possível, um Android 8 ou 9 (permissão para gravar). Os erros saem no logcat (`Trimmer`).
+
+### 18. Editar o BPM · in-progress
+Digitar o BPM certo depois da análise automática, inclusive numa música *Sem pulso claro*.
+**Done when:** o BPM digitado fica salvo para a música e o click e a contagem passam a segui-lo na hora.
+code in `analysis/SongAnalysis.kt`, `ui/AdvancedScreen.kt`
+- [x] Build it: `/develop editar o BPM`
+- [ ] Verify it no celular: `/check verify editar o BPM`
+  - Roteiro: digitar com vírgula e sem, um valor fora dos limites (não salva), mudar com o click tocando, uma música *Sem pulso claro*, fechar e abrir o app (continua salvo) e *Detectar de novo* (volta ao automático).
+
+### 19. Escolher onde há fade · in-progress
+Ligar ou desligar, nas configurações, o *Fade ao pausar* e o *Fade ao avançar*, um independente do outro.
+**Done when:** cada combinação vale na hora, sem estalo com o fade desligado, e *Seguir lista* passa para a próxima em todas elas.
+code in `player/PlayerEngine.kt`, `ui/PlayerPanel.kt`
+- [x] Build it: `/develop escolher onde há fade`
+- [ ] Verify it no celular: `/check verify escolher onde há fade`
+  - Roteiro: nas quatro combinações, pausar, voltar a tocar, próxima, anterior e tocar outra da lista (sem estalo quando desligado); pausar sem fade no meio de um crossfade (as duas param); *Seguir lista* sem fade até a troca automática, também com a tela apagada (a pausa entre as músicas é aceitável?); a barra de tempo e *Parar* como antes; fechar e abrir o app (continua salvo).
 
 ## Deferred
 Fora desta passada, guardados para o plano continuar honesto.

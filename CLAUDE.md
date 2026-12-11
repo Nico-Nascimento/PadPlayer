@@ -20,7 +20,7 @@ export JAVA_HOME="$(ls -d "$HOME"/.jdks/jdk-17* | head -1)"
 - Antes de um push, rode `assembleRelease`: o R8 pode falhar onde o debug passa.
 - **Push na `main` publica uma Release nova.** Só faça push quando for pedido.
 - Testes automatizados: só `PlaylistFile`, `PlaylistRows`, `PlayOrder`, `Release`, as regras de download
-  (`YoutubeLink`, `DownloadRules`), as do corte (`TrimRules`), as do tom (`Transpose`), as da velocidade (`Tempo`)
+  (`YoutubeLink`, `DownloadRules`), as do corte (`TrimRules`), os efeitos da faixa exportada (`SongEffects`), as do tom (`Transpose`), as da velocidade (`Tempo`)
   as das seções (`Sections`), as do click (`Metronome`, `ClickProcessor`) e as da detecção de BPM, batidas e tom
   (`analysis/`, com áudio sintético).
   Som, fade, notificação, a contagem, o download e o corte em si precisam ser testados no celular.
@@ -42,6 +42,8 @@ e chama funções deles. Não há ViewModel, injeção de dependência nem banco
   conforme a música; `setPitch()`/`setSpeed()` mudam ao vivo só os decks com a mesma URI (no seek em crossfade, os
   dois). Posições e durações são da música; fades contam em tempo real: compare os dois com `Tempo.realMs()`/
   `mediaMs()` e `State.speed` (avanço do "seguir lista", `maxSeekMs()`, antecipação do loop, barra da notificação).
+  `State.fadeOnPause`/`fadeOnSkip` desligados trocam o fade por `NO_FADE_MS` (não estala) e, no "seguir lista", a
+  próxima só entra em `onActiveEnded()`. Parar e o seek não dependem deles.
   A repetição de trecho (`State.loop`) é feita no `tick()`: `LOOP_LEAD_MS` antes do fim, o mesmo caminho do seek
   volta ao início; enquanto há loop, "seguir lista" não avança. O loop sai em `seekTo()` para fora do trecho,
   ao trocar de música (troca sem `seekMs`) e ao parar.
@@ -61,16 +63,19 @@ e chama funções deles. Não há ViewModel, injeção de dependência nem banco
   versão anterior se a nova não abrir. `AudioRemuxer` reempacota o AAC em M4A comum, no lugar do FFmpeg.
   `DownloadStore` grava em `Music/PlayerAll` e guarda, em `yt_downloads`, o que já foi baixado.
   `Covers` acha a capa da notificação: a do arquivo ou a miniatura do vídeo, guardada em `cacheDir/covers`.
-- `trim/`: `Trimmer` expõe o estado do corte (um por vez); `AudioTrimmer` decodifica com o `MediaCodec`, corta,
+- `trim/`: `Trimmer` expõe o estado do corte ou da exportação (um por vez); `AudioTrimmer` decodifica com o `MediaCodec`, corta,
   aplica os fades (`TrimRules`) e codifica de novo em AAC/M4A, em prioridade baixa. O resultado é uma música nova,
   gravada por `DownloadStore.saveAudio()`; o original nunca é alterado. `ui/TrimUi` tem a tela e um ExoPlayer
   próprio para a prévia, que só toca com o `PlayerEngine` parado.
+  Exportar a faixa é o mesmo caminho sem corte (`cut` nulo) e com `SongEffects`: `ClickProcessor` (com `fixed`, sem
+  seguir os ajustes ao vivo) e depois o `SonicAudioProcessor` do Media3, na mesma ordem do player. Um efeito novo
+  que mude o som ao vivo entra também ali.
 - `analysis/`: `Analyzer` expõe o estado da detecção de BPM e tom (uma por vez) e grava o resultado em
   `SongSettings` (`SongAnalysis`). `AudioAnalyzer` decodifica com o `MediaCodec` em mono ~11 kHz, em prioridade baixa;
   `FeatureExtractor` (curva de ataques e notas, sem guardar a música), `BpmDetector` (autocorrelação) e
   `KeyDetector` (perfis Krumhansl-Kessler) não dependem do Android. `BeatGrid` afina o BPM e acha onde cai uma
   batida (`SongAnalysis.beatMs`, 5º campo opcional do texto gravado; `FeatureExtractor.ONSET_DELAY_FRAMES` foi
-  medido com áudio sintético).
+  medido com áudio sintético). O BPM pode ser digitado (`SongAnalysis.withBpm`).
 - Click e contagem: `Click` guarda os ajustes (ligar o click e a contagem não fica salvo, de propósito; volume,
   saída e batidas ficam em `Settings`). `ClickProcessor` é um `AudioProcessor` de cada deck (via
   `ClickRenderersFactory`): soma o click na amostra certa, antes do Sonic (segue velocidade e fades), e separa os

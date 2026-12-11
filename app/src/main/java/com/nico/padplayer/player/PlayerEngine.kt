@@ -51,6 +51,9 @@ object PlayerEngine {
     /** Entrada da música depois da contagem: só o bastante para não estalar. */
     private const val COUNT_IN_FADE_MS = 15L
 
+    /** Com o fade desligado nas configurações: parece imediato, mas não estala. */
+    private const val NO_FADE_MS = 50L
+
     /**
      * Na repetição de trecho, a volta ao início começa este tempo antes do fim: cabe o carregamento
      * e o crossfade, que termina perto do fim do trecho.
@@ -79,6 +82,10 @@ object PlayerEngine {
         val repeatMode: RepeatMode = RepeatMode.ONE,
         val shuffle: Boolean = false,
         val fadeSeconds: Float = 4f,
+        /** Fade ao pausar e ao voltar a tocar. */
+        val fadeOnPause: Boolean = true,
+        /** Fade ao começar ou trocar de música, também no "seguir lista". */
+        val fadeOnSkip: Boolean = true,
         val volume: Float = 1f,
         val loop: Loop? = null,
         /** Velocidade do deck ativo (1 = normal): as posições são da música, não do relógio. */
@@ -198,6 +205,8 @@ object PlayerEngine {
         _state.update {
             it.copy(
                 fadeSeconds = Settings.fadeSeconds,
+                fadeOnPause = Settings.fadeOnPause,
+                fadeOnSkip = Settings.fadeOnSkip,
                 volume = Settings.volume,
                 repeatMode = runCatching { RepeatMode.valueOf(Settings.repeatMode) }
                     .getOrDefault(RepeatMode.ONE),
@@ -363,6 +372,16 @@ object PlayerEngine {
         _state.update { it.copy(fadeSeconds = sec) }
     }
 
+    fun setFadeOnPause(on: Boolean) {
+        Settings.fadeOnPause = on
+        _state.update { it.copy(fadeOnPause = on) }
+    }
+
+    fun setFadeOnSkip(on: Boolean) {
+        Settings.fadeOnSkip = on
+        _state.update { it.copy(fadeOnSkip = on) }
+    }
+
     fun cycleRepeatMode() {
         val modes = RepeatMode.entries
         val nextMode = modes[(_state.value.repeatMode.ordinal + 1) % modes.size]
@@ -418,7 +437,7 @@ object PlayerEngine {
 
     /** Deixa uma sobra no final para o crossfade do seek terminar antes da próxima troca. */
     private fun maxSeekMs(s: State): Long {
-        val nextFade = if (s.repeatMode == RepeatMode.LIST && s.queue.size > 1) {
+        val nextFade = if (s.repeatMode == RepeatMode.LIST && s.fadeOnSkip && s.queue.size > 1) {
             fadeMs().coerceAtMost(Tempo.realMs(s.durationMs, s.speed) / 2)
         } else 0L
         val reserve = Tempo.mediaMs(nextFade + SEEK_FADE_MS + 500, s.speed)
@@ -543,7 +562,7 @@ object PlayerEngine {
             )
         }
         val duration = fadeOverrideMs
-            ?: if (request.seekMs != null) fadeMs().coerceAtMost(SEEK_FADE_MS) else fadeMs()
+            ?: if (request.seekMs != null) fadeMs().coerceAtMost(SEEK_FADE_MS) else skipFadeMs()
         // Depois da contagem, o deck esperava parado
         if (!newDeck.player.playWhenReady) newDeck.player.play()
 
@@ -594,7 +613,12 @@ object PlayerEngine {
     private fun pauseWithFade() {
         val d = decks[active]
         _state.update { it.copy(isPlaying = false) }
-        fade(d, 0f) { d.player.pause() }
+        // Sem fade ao pausar, a música que ainda saía num crossfade não pode continuar soando
+        val other = decks[1 - active]
+        if (!_state.value.fadeOnPause && other.fadeJob != null) {
+            fade(other, 0f, NO_FADE_MS) { other.player.stop() }
+        }
+        fade(d, 0f, pauseFadeMs()) { d.player.pause() }
     }
 
     private fun resumeWithFade() {
@@ -607,7 +631,7 @@ object PlayerEngine {
         autoAdvanceArmed = true
         d.player.play()
         _state.update { it.copy(isPlaying = true) }
-        fade(d, s.volume)
+        fade(d, s.volume, pauseFadeMs())
         ensureService()
     }
 
@@ -647,8 +671,9 @@ object PlayerEngine {
             return
         }
 
-        // Modo "seguir lista": começa o crossfade para o próximo antes do fim
-        if (s.repeatMode == RepeatMode.LIST && s.isPlaying && autoAdvanceArmed &&
+        // Modo "seguir lista": começa o crossfade para o próximo antes do fim. Sem fade ao avançar, a música
+        // toca até o fim e a próxima entra em onActiveEnded
+        if (s.repeatMode == RepeatMode.LIST && s.fadeOnSkip && s.isPlaying && autoAdvanceArmed &&
             pendingSwitch == null && dur > 0 && s.queue.size > 1
         ) {
             // O fade conta em tempo real; a 50%, o que falta da música leva o dobro
@@ -705,6 +730,10 @@ object PlayerEngine {
     }
 
     private fun fadeMs(): Long = (_state.value.fadeSeconds * 1000).toLong()
+
+    private fun pauseFadeMs(): Long = if (_state.value.fadeOnPause) fadeMs() else NO_FADE_MS
+
+    private fun skipFadeMs(): Long = if (_state.value.fadeOnSkip) fadeMs() else NO_FADE_MS
 
     private fun repeatModeFor(mode: RepeatMode) =
         if (mode == RepeatMode.ONE) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF

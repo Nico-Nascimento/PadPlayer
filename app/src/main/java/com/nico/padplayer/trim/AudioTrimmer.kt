@@ -18,18 +18,23 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Corta um trecho do áudio e grava em um M4A (AAC). Decodifica e codifica de novo, com o
- * MediaCodec do próprio Android: assim o corte é preciso em MP3 e M4A e dá para aplicar fades.
+ * Grava em um M4A (AAC) um trecho do áudio, ou a música inteira com o tom, a velocidade e o click mudados.
+ * Decodifica e codifica de novo, com o MediaCodec do próprio Android: assim o corte é preciso em MP3 e M4A
+ * e dá para aplicar fades e efeitos.
  */
 object AudioTrimmer {
     /** As etapas não esperam: quando nenhuma avança, o laço dorme um pouco. */
     private const val TIMEOUT_US = 0L
 
-    /** [onProgress] recebe de 0 a 1, na thread do corte. */
+    /**
+     * [cut] null grava a música inteira; [effects] null não muda o som.
+     * [onProgress] recebe de 0 a 1, na thread do corte.
+     */
     suspend fun trim(
         context: Context,
         source: Uri,
-        cut: Cut,
+        cut: Cut?,
+        effects: SongEffects?,
         target: File,
         onProgress: (Float) -> Unit,
     ) = withContext(Dispatchers.IO) {
@@ -56,9 +61,11 @@ object AudioTrimmer {
             dec.configure(inFormat, null, null, 0)
             dec.start()
 
-            val startUs = cut.startMs * 1000
-            val endUs = cut.endMs * 1000
-            extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val startUs = (cut?.startMs ?: 0) * 1000
+            val endUs = cut?.let { it.endMs * 1000 } ?: Long.MAX_VALUE
+            val durationUs = if (inFormat.containsKey(MediaFormat.KEY_DURATION))
+                inFormat.getLong(MediaFormat.KEY_DURATION) else 0L
+            if (cut != null) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
 
             val out = MediaMuxer(target.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer = out
@@ -67,16 +74,20 @@ object AudioTrimmer {
             // Formato do PCM que sai do decodificador; o codificador é criado com ele
             var sampleRate = 0
             var channels = 0
+            /** Canais depois dos efeitos: o click transforma mono em estéreo. */
+            var outChannels = 0
             var totalFrames = 0L
             var fadeInFrames = 0L
             var fadeOutFrames = 0L
 
-            /** PCM já cortado e com fade, esperando espaço no codificador. */
+            /** PCM já cortado, com fade e efeitos, esperando espaço no codificador. */
             var pending: ByteBuffer? = null
             var framesQueued = 0L
 
             var inputDone = false
             var decodeDone = false
+            /** Os efeitos já soltaram o resto do som que seguravam. */
+            var effectsDone = effects == null
             var encoderInputDone = false
             var encodeDone = false
             val info = MediaCodec.BufferInfo()
@@ -87,13 +98,16 @@ object AudioTrimmer {
                 ) throw IOException("Formato de áudio não suportado")
                 sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                 channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                totalFrames = framesIn(cut.lengthMs, sampleRate)
-                fadeInFrames = framesIn(maxOf(cut.fadeInMs, MIN_FADE_MS), sampleRate)
-                fadeOutFrames = framesIn(maxOf(cut.fadeOutMs, MIN_FADE_MS), sampleRate)
+                if (cut != null) {
+                    totalFrames = framesIn(cut.lengthMs, sampleRate)
+                    fadeInFrames = framesIn(maxOf(cut.fadeInMs, MIN_FADE_MS), sampleRate)
+                    fadeOutFrames = framesIn(maxOf(cut.fadeOutMs, MIN_FADE_MS), sampleRate)
+                }
+                outChannels = effects?.configure(sampleRate, channels) ?: channels
 
-                val f = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels)
+                val f = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, outChannels)
                 f.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-                f.setInteger(MediaFormat.KEY_BIT_RATE, if (channels == 1) 128_000 else 256_000)
+                f.setInteger(MediaFormat.KEY_BIT_RATE, if (outChannels == 1) 128_000 else 256_000)
                 f.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 64 * 1024)
                 val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
                 encoder = enc
@@ -121,6 +135,15 @@ object AudioTrimmer {
                     }
                 }
                 onProgress(((first + to).toFloat() / totalFrames).coerceIn(0f, 1f))
+                return result
+            }
+
+            /** Copia o pedaço inteiro: o buffer volta para o decodificador em seguida. */
+            fun copyPcm(buffer: ByteBuffer, ptsUs: Long): ByteBuffer {
+                val result = ByteBuffer.allocate(buffer.remaining()).order(ByteOrder.nativeOrder())
+                result.put(buffer)
+                result.flip()
+                if (durationUs > 0) onProgress((ptsUs.toFloat() / durationUs).coerceIn(0f, 1f))
                 return result
             }
 
@@ -157,7 +180,10 @@ object AudioTrimmer {
                         if (info.size > 0) {
                             val buf = dec.getOutputBuffer(o)!!
                             buf.position(info.offset).limit(info.offset + info.size)
-                            pending = takePcm(buf.slice(), info.presentationTimeUs)
+                            val pcm = if (cut != null) takePcm(buf.slice(), info.presentationTimeUs)
+                            else copyPcm(buf.slice(), info.presentationTimeUs)
+                            // Com efeitos, o som sai em pedaços de outro tamanho, às vezes nenhum
+                            pending = if (effects == null || pcm == null) pcm else effects.process(pcm)
                         }
                         dec.releaseOutputBuffer(o, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) decodeDone = true
@@ -171,15 +197,20 @@ object AudioTrimmer {
                     continue
                 }
 
+                if (decodeDone && pending == null && !effectsDone) {
+                    pending = effects?.finish()
+                    effectsDone = true
+                }
+
                 // 3. PCM -> codificador
-                if (!encoderInputDone && (pending != null || decodeDone)) {
+                if (!encoderInputDone && (pending != null || (decodeDone && effectsDone))) {
                     val i = enc.dequeueInputBuffer(TIMEOUT_US)
                     if (i >= 0) {
                         progress = true
                         val pcm = pending
                         if (pcm != null) {
                             val dst = enc.getInputBuffer(i)!!
-                            val frameBytes = channels * 2
+                            val frameBytes = outChannels * 2
                             val bytes = minOf(pcm.remaining(), dst.remaining() / frameBytes * frameBytes)
                             val chunk = pcm.duplicate()
                             chunk.limit(chunk.position() + bytes)

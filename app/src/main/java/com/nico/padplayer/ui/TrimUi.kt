@@ -388,7 +388,7 @@ private fun TrimEditor(track: Track) {
                         return@Button
                     }
                     player.pause()
-                    Trimmer.start(context, track, Cut(startMs, endMs, fadeInMs, fadeOutMs), name.trim())
+                    Trimmer.cut(context, track, Cut(startMs, endMs, fadeInMs, fadeOutMs), name.trim())
                 },
                 enabled = !busy && name.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
@@ -471,7 +471,7 @@ private fun FadeChoice(label: String, valueMs: Long, enabled: Boolean, onChange:
     }
 }
 
-/** Faixa com o andamento e o resultado do corte. Não ocupa espaço sem corte. */
+/** Faixa com o andamento e o resultado do corte ou da exportação. Sem nenhum, não ocupa espaço. */
 @Composable
 fun TrimBar() {
     val s by Trimmer.state.collectAsState()
@@ -485,9 +485,9 @@ fun TrimBar() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val (title, sub) = when (val st = s) {
-                is Trimmer.State.Working -> "Cortando…" to st.name
-                is Trimmer.State.Done -> "Música cortada salva" to st.track.name
-                is Trimmer.State.Failed -> "Não foi possível cortar" to st.reason
+                is Trimmer.State.Working -> st.kind.working to st.name
+                is Trimmer.State.Done -> st.kind.done to st.track.name
+                is Trimmer.State.Failed -> st.kind.failed to st.reason
                 Trimmer.State.Idle -> "" to ""
             }
             Column(Modifier.weight(1f).padding(vertical = 6.dp)) {

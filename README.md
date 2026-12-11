@@ -23,6 +23,11 @@ arquivos **MP3 que já estão no celular**, baixa áudio do YouTube e permite mo
   - *Tocar 1 vez*: para no final
 - **Parar**: toque = para com fade · segurar = corta na hora
 - Duração do fade ajustável (0,5 s a 15 s)
+- **Escolher onde há fade** (*Configurações*): ligue os dois, um só ou nenhum
+  - *Fade ao pausar*: ao pausar e ao voltar a tocar
+  - *Fade ao avançar*: ao começar ou trocar de música (próxima, anterior, toque na lista e *Seguir lista*).
+    Desligado, em *Seguir lista* a música toca até o fim e a próxima começa em seguida, com uma pausa curtíssima
+  - *Parar* continua com fade (segurar corta na hora), e a barra de tempo continua com o seu crossfade curto
 - **Recolher o player**: toque no nome da música (ou na alça acima dele) ou arraste para baixo, e o painel fica
   só com o nome, pequeno, e os botões anterior, tocar/pausar e próximo. Toque ou arraste para cima para abrir de novo
 - **Ordem aleatória** (botão 🔀): vale para próximo/anterior e para *Seguir lista*; toca todas antes de repetir.
@@ -37,7 +42,7 @@ arquivos **MP3 que já estão no celular**, baixa áudio do YouTube e permite mo
 - **Baixar áudio do YouTube** (botão ⬇ no topo, ou *Compartilhar → PlayerAll* no YouTube)
 - **Cortar música** (botão ✂ no topo): salva um trecho como música nova, sem mexer no original
 - **Aba Avançado**: seções da música (pular e repetir trechos), mudar o tom e a velocidade, detectar BPM e tom,
-  click e contagem (veja abaixo)
+  click e contagem, e exportar a faixa alterada (veja abaixo)
 
 ## Avançado
 
@@ -66,8 +71,10 @@ as listas e na aba *Músicas*.
 - **BPM e tom**: *Detectar BPM e tom* analisa o arquivo no próprio celular (sem internet), em alguns segundos;
   pode usar com música tocando. Mostra o BPM e o tom (cifra e por extenso, ex.: *G — Sol maior*). Com a velocidade
   mudada, mostra também o BPM ouvido (*A 90%: 108*); com o tom mudado, o tom ouvido (*Tocando +2: A*).
-  O BPM às vezes vem o dobro ou a metade do certo: corrija com *÷2* e *×2*. Pads e músicas sem batida ficam
-  *Sem pulso claro*. Quando o tom fica quase empatado (em geral com o relativo, ex.: *G* e *Em*), aparece
+  O BPM às vezes vem o dobro ou a metade do certo: corrija com *÷2* e *×2*, ou toque em
+  *Editar BPM* e digite o valor certo (aceita decimais, ex.: *72,5*); o click e a contagem seguem o BPM digitado, e
+  *Detectar de novo* volta ao automático. Pads e músicas sem batida ficam *Sem pulso claro*, e o BPM também pode
+  ser digitado (as batidas do click contam então a partir do início da música). Quando o tom fica quase empatado (em geral com o relativo, ex.: *G* e *Em*), aparece
   *Ou Em? Usar* para trocar. O tom pode errar em músicas que mudam de tom. Analisa até os primeiros 10 minutos
 - **Click e contagem** (precisa do BPM detectado da música; o click e a contagem começam desligados sempre que o
   app abre, para nunca saírem sem querer na mesa de som do próximo culto):
@@ -83,6 +90,10 @@ as listas e na aba *Músicas*.
   - **Ajuste nesta música**: se o click soar adiantado ou atrasado, *−20 ms*, *−5 ms*, *+5 ms* e *+20 ms*; se cair
     entre as batidas, *Meia batida*. Músicas analisadas antes do click precisam de *Detectar de novo*. Em
     músicas gravadas sem click (ao vivo), o andamento varia e o click pode se afastar das batidas
+- **Exportar faixa**: salva a música inteira como uma música nova (M4A) em `Music/PlayerAll`, com o tom e a velocidade
+  escolhidos e, se quiser, com o click gravado junto (*Incluir o click*, no volume e na saída escolhidos; começa
+  sempre desligado). O nome sugerido diz o que mudou, ex.: *Música (Tom +2, Vel. 90%)*. O original não muda, e a
+  faixa nova começa sem seções nem BPM. Pode ser feito com música tocando; no fim, dá para adicioná-la a uma lista
 
 ## Cortar música
 
@@ -138,7 +149,7 @@ app/src/main/java/com/nico/padplayer/
 ├── PlayerApp.kt              inicialização
 ├── data/                  MP3 do celular, listas (JSON) e preferências
 ├── download/              áudio do YouTube: fila, yt-dlp, gravação e notificação
-├── trim/                  cortar música: escolha do trecho, fades e recodificação em M4A
+├── trim/                  cortar música e exportar a faixa alterada: fades, efeitos e recodificação em M4A
 ├── update/                atualização do app pelas Releases do GitHub
 ├── analysis/              detecção de BPM, batidas e tom
 ├── player/PlayerEngine.kt    motor com 2 players: fade, crossfade, loop

@@ -199,4 +199,24 @@ class AnalysisTest {
         assertEquals(10.0, a.shiftBeat(500.0).beatMs!!, 1e-9)
         assertEquals(a, SongAnalysis(120.0, null, null).shiftBeat(5.0).copy(beatMs = 10.0))
     }
+
+    @Test
+    fun `BPM digitado`() {
+        assertEquals(72.5, SongAnalysis.parseBpm(" 72,5 ")!!, 0.0)
+        assertEquals(120.0, SongAnalysis.parseBpm("120")!!, 0.0)
+        for (bad in listOf("", "abc", "0", "24", "441", "-120", "NaN", "1,2,3")) assertNull(SongAnalysis.parseBpm(bad))
+        assertEquals("72,5", SongAnalysis.formatBpm(72.5))
+        assertEquals("120", SongAnalysis.formatBpm(119.97))
+    }
+
+    @Test
+    fun `BPM digitado mantem o tom e o ponto da batida`() {
+        val a = SongAnalysis(119.97, Key(7, false), Key(4, true), beatMs = 300.0)
+        assertEquals(a.copy(bpm = 80.0), a.withBpm(80.0))
+        // Sem pulso claro: o click começa no início da música
+        assertEquals(0.0, SongAnalysis(null, null, null).withBpm(80.0).beatMs!!, 0.0)
+        // Análise antiga, sem batida: continua pedindo uma nova detecção
+        assertNull(SongAnalysis(120.0, null, null).withBpm(80.0).beatMs)
+        assertEquals(72.5, SongAnalysis.decode(a.withBpm(72.5).encode())!!.bpm!!, 0.0)
+    }
 }

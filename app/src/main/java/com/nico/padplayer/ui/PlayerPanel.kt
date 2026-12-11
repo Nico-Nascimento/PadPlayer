@@ -158,17 +158,17 @@ private fun CollapsedPanel() {
                 }
             }
             IconButton(onClick = { PlayerEngine.previous() }) {
-                Icon(Icons.Default.SkipPrevious, "Anterior (com fade)", Modifier.size(26.dp))
+                Icon(Icons.Default.SkipPrevious, "Anterior", Modifier.size(26.dp))
             }
             FilledIconButton(onClick = { PlayerEngine.togglePlayPause() }, modifier = Modifier.size(44.dp)) {
                 Icon(
                     if (st.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    if (st.isPlaying) "Pausar com fade" else "Tocar com fade",
+                    if (st.isPlaying) "Pausar" else "Tocar",
                     Modifier.size(28.dp),
                 )
             }
             IconButton(onClick = { PlayerEngine.next() }) {
-                Icon(Icons.Default.SkipNext, "Próximo (com fade)", Modifier.size(26.dp))
+                Icon(Icons.Default.SkipNext, "Próximo", Modifier.size(26.dp))
             }
         }
     }
@@ -239,7 +239,11 @@ private fun ExpandedPanel(onOpenSettings: () -> Unit) {
                 AssistChip(
                     onClick = onOpenSettings,
                     modifier = Modifier.height(32.dp),
-                    label = { Text("Fade ${fmtSec(st.fadeSeconds)}") },
+                    label = {
+                        Text(
+                            if (st.fadeOnPause || st.fadeOnSkip) "Fade ${fmtSec(st.fadeSeconds)}" else "Sem fade"
+                        )
+                    },
                     colors = AssistChipDefaults.assistChipColors(labelColor = colors.primary),
                 )
             }
@@ -272,7 +276,7 @@ private fun ExpandedPanel(onOpenSettings: () -> Unit) {
                 onClick = { PlayerEngine.toggleShuffle() },
             )
             IconButton(onClick = { PlayerEngine.previous() }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.SkipPrevious, "Anterior (com fade)", Modifier.size(30.dp))
+                Icon(Icons.Default.SkipPrevious, "Anterior", Modifier.size(30.dp))
             }
             FilledIconButton(
                 onClick = { PlayerEngine.togglePlayPause() },
@@ -280,12 +284,12 @@ private fun ExpandedPanel(onOpenSettings: () -> Unit) {
             ) {
                 Icon(
                     if (st.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    if (st.isPlaying) "Pausar com fade" else "Tocar com fade",
+                    if (st.isPlaying) "Pausar" else "Tocar",
                     Modifier.size(36.dp),
                 )
             }
             IconButton(onClick = { PlayerEngine.next() }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.SkipNext, "Próximo (com fade)", Modifier.size(30.dp))
+                Icon(Icons.Default.SkipNext, "Próximo", Modifier.size(30.dp))
             }
             ModeButton(
                 icon = when (st.repeatMode) {
@@ -420,7 +424,7 @@ fun SettingsDialog(onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Duração do fade: ${fmtSec(st.fadeSeconds)}", fontWeight = FontWeight.Medium)
                 Text(
-                    "Vale para pausar, voltar a tocar, trocar de música e parar.",
+                    "Vale para o que estiver ligado abaixo e para o botão Parar.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -437,6 +441,17 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                         AssistChip(onClick = { PlayerEngine.setFadeSeconds(v) }, label = { Text(fmtSec(v)) })
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                SwitchRow(
+                    "Fade ao pausar",
+                    st.fadeOnPause,
+                    "Ao pausar e ao voltar a tocar.",
+                ) { PlayerEngine.setFadeOnPause(it) }
+                SwitchRow(
+                    "Fade ao avançar",
+                    st.fadeOnSkip,
+                    "Ao começar ou trocar de música: próxima, anterior, toque na lista e “Seguir lista”.",
+                ) { PlayerEngine.setFadeOnSkip(it) }
 
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
@@ -445,7 +460,7 @@ fun SettingsDialog(onDismiss: () -> Unit) {
                     Text(
                         when (st.repeatMode) {
                             PlayerEngine.RepeatMode.ONE -> "Repetir a mesma música (loop)"
-                            PlayerEngine.RepeatMode.LIST -> "Seguir para o próximo da lista (crossfade)"
+                            PlayerEngine.RepeatMode.LIST -> "Seguir para o próximo da lista"
                             PlayerEngine.RepeatMode.OFF -> "Tocar uma vez e parar"
                         } + "  ›"
                     )
