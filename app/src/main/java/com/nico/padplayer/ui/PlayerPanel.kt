@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Equalizer as EqualizerIcon
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -76,6 +77,7 @@ import com.nico.padplayer.data.SongSettings
 import com.nico.padplayer.data.formatDuration
 import com.nico.padplayer.player.Click
 import com.nico.padplayer.player.CountIn
+import com.nico.padplayer.player.Equalizer
 import com.nico.padplayer.player.PlayerEngine
 import com.nico.padplayer.player.Tempo
 import com.nico.padplayer.player.Transpose
@@ -181,6 +183,8 @@ private fun ExpandedPanel(onOpenSettings: () -> Unit) {
     val speeds by SongSettings.speeds.collectAsState()
     val countBeat by CountIn.beat.collectAsState()
     val clickOn by Click.enabled.collectAsState()
+    val eq by Equalizer.state.collectAsState()
+    val eqOn = eq.enabled
     val colors = MaterialTheme.colorScheme
 
     // Saindo em fade (pausando/parando) não dá para avançar sem um salto no som
@@ -234,6 +238,15 @@ private fun ExpandedPanel(onOpenSettings: () -> Unit) {
                             labelColor = colors.primary,
                             leadingIconContentColor = colors.primary,
                         ),
+                    )
+                }
+                if (eqOn) {
+                    // Só informativo: um ajuste esquecido ligado valeria no próximo culto
+                    Icon(
+                        Icons.Default.EqualizerIcon,
+                        "Equalizador ligado",
+                        tint = colors.primary,
+                        modifier = Modifier.padding(end = 6.dp).size(20.dp),
                     )
                 }
                 AssistChip(

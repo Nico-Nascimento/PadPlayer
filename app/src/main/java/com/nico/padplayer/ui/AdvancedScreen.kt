@@ -69,6 +69,7 @@ import com.nico.padplayer.data.Track
 import com.nico.padplayer.player.Click
 import com.nico.padplayer.player.ClickProcessor
 import com.nico.padplayer.player.CountIn
+import com.nico.padplayer.player.Equalizer
 import com.nico.padplayer.player.Metronome
 import com.nico.padplayer.player.PlayerEngine
 import com.nico.padplayer.player.Tempo
@@ -156,14 +157,19 @@ private fun ExportCard(track: Track, semitones: Int, speed: Int, analysis: SongA
     val output by Click.output.collectAsState()
     // Começa desligado em cada música: um click gravado sem querer sairia na mesa de som
     var withClick by remember(track.uri) { mutableStateOf(false) }
+    // O equalizador também começa desmarcado em cada música
+    var withEq by remember(track.uri) { mutableStateOf(false) }
     var naming by remember(track.uri) { mutableStateOf(false) }
+    val eqState by Equalizer.state.collectAsState()
 
     val bpm = analysis?.bpm
     val beatMs = analysis?.beatMs
     val click = if (withClick && bpm != null && beatMs != null) {
         SongEffects.Click(ClickProcessor.Grid(bpm, beatMs), ClickProcessor.Mix(gain, output))
     } else null
-    val changes = exportChanges(semitones, speed, click != null)
+    // Desligado ou plano depois de marcar: conta como desmarcado
+    val eq = withEq && eqState.audible
+    val changes = exportChanges(semitones, speed, click != null, eq)
 
     val permission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -189,8 +195,16 @@ private fun ExportCard(track: Track, semitones: Int, speed: Int, analysis: SongA
                     "Com o volume e a saída escolhidos em “Click e contagem”.",
                 ) { withClick = it }
             }
+            if (eqState.audible) {
+                SwitchRow(
+                    "Incluir o equalizador",
+                    withEq,
+                    "Com o ajuste da aba Equalizador no momento de exportar.",
+                ) { withEq = it }
+            }
             Text(
-                if (changes.isEmpty()) "Mude o tom ou a velocidade para exportar."
+                if (changes.isEmpty() && eqState.audible) "Mude o tom ou a velocidade, ou inclua o equalizador, para exportar."
+                else if (changes.isEmpty()) "Mude o tom ou a velocidade para exportar."
                 else "Vai sair com: ${changes.joinToString(" · ")}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (changes.isEmpty()) colors.onSurfaceVariant else colors.primary,
@@ -209,7 +223,7 @@ private fun ExportCard(track: Track, semitones: Int, speed: Int, analysis: SongA
     }
 
     if (naming) {
-        var name by remember { mutableStateOf(exportName(track.name, semitones, speed, click != null)) }
+        var name by remember { mutableStateOf(exportName(track.name, semitones, speed, click != null, eq)) }
         AlertDialog(
             onDismissRequest = { naming = false },
             title = { Text("Exportar faixa") },
@@ -229,7 +243,9 @@ private fun ExportCard(track: Track, semitones: Int, speed: Int, analysis: SongA
                 TextButton(
                     onClick = {
                         naming = false
-                        Trimmer.export(context, track, SongEffects(semitones, speed, click), name.trim())
+                        // A curva deste momento, não a de quando o diálogo abriu
+                        val eqGains = Equalizer.state.value.takeIf { withEq && it.audible }?.gains
+                        Trimmer.export(context, track, SongEffects(semitones, speed, click, eqGains), name.trim())
                     },
                     enabled = name.isNotBlank() && working == null,
                 ) { Text("Exportar") }

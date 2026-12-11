@@ -64,15 +64,16 @@ fun formatCutTime(ms: Long): String {
 /** Nome sugerido para a música cortada. */
 fun cutName(original: String): String = "$original (cortada)"
 
-/** Nome sugerido para a faixa exportada: "Música (Tom +2, Vel. 90%)". */
-fun exportName(original: String, semitones: Int, speed: Int, click: Boolean): String {
-    val changes = exportChanges(semitones, speed, click)
+/** Nome sugerido para a faixa exportada: "Música (Tom +2, Vel. 90%, EQ)". */
+fun exportName(original: String, semitones: Int, speed: Int, click: Boolean, eq: Boolean = false): String {
+    val changes = exportChanges(semitones, speed, click, eq)
     return if (changes.isEmpty()) original else "$original (${changes.joinToString(", ")})"
 }
 
 /** O que muda na faixa exportada; vazio = igual à original. */
-fun exportChanges(semitones: Int, speed: Int, click: Boolean): List<String> = listOfNotNull(
+fun exportChanges(semitones: Int, speed: Int, click: Boolean, eq: Boolean = false): List<String> = listOfNotNull(
     Transpose.shortLabel(semitones).takeIf { semitones != 0 },
     Tempo.shortLabel(speed).takeIf { speed != Tempo.NORMAL },
     "Click".takeIf { click },
+    "EQ".takeIf { eq },
 )

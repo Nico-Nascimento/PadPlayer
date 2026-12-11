@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -179,9 +180,18 @@ fun PlayerApp(downloadLink: String?, onDownloadLinkChange: (String?) -> Unit) {
                 selectedTabIndex = tab,
                 containerColor = MaterialTheme.colorScheme.background,
             ) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Músicas") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Listas") })
-                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Avançado") })
+                // O Tab padrão deixa pouco espaço para o texto: "Equalizador" quebraria em 360 dp
+                listOf("Músicas", "Listas", "Avançado", "Equalizador").forEachIndexed { i, title ->
+                    Tab(selected = tab == i, onClick = { tab = i }, modifier = Modifier.height(48.dp)) {
+                        Text(
+                            title,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
+                }
             }
             UpdateBar()
             DownloadBar()
@@ -192,7 +202,8 @@ fun PlayerApp(downloadLink: String?, onDownloadLinkChange: (String?) -> Unit) {
                 when (tab) {
                     0 -> SongsScreen()
                     1 -> PlaylistsScreen()
-                    else -> AdvancedScreen()
+                    2 -> AdvancedScreen()
+                    else -> EqualizerScreen()
                 }
             }
         }

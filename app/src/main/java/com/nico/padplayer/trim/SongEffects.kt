@@ -6,20 +6,24 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import com.nico.padplayer.player.ClickProcessor
+import com.nico.padplayer.player.EqProcessor
 import com.nico.padplayer.player.Tempo
 import com.nico.padplayer.player.Transpose
 import java.nio.ByteBuffer
 
 /**
- * Tom, velocidade e click aplicados à faixa exportada, com os mesmos processadores e na mesma ordem do
- * player (o click antes do Sonic): o arquivo soa como no app. Serve para uma exportação só.
+ * Equalizador, tom, velocidade e click aplicados à faixa exportada, com os mesmos processadores e na mesma ordem do
+ * player (equalizador, click e depois o Sonic): o arquivo soa como no app. Serve para uma exportação só.
+ *
+ * [eq] são os ganhos do equalizador no momento em que o nome foi confirmado; null não equaliza.
  *
  * O click conta as amostras desde o começo do arquivo, como a análise que achou as batidas.
  */
 @OptIn(UnstableApi::class)
-class SongEffects(semitones: Int, speed: Int, click: Click? = null) {
+class SongEffects(semitones: Int, speed: Int, click: Click? = null, eq: List<Int>? = null) {
     data class Click(val grid: ClickProcessor.Grid, val mix: ClickProcessor.Mix)
 
+    private val equalizer = eq?.let { EqProcessor(fixed = it) }
     private val clicker = click?.let { c -> ClickProcessor(c.mix).apply { grid = c.grid } }
     private val sonic = SonicAudioProcessor().apply {
         setSpeed(Tempo.factor(speed))
@@ -30,7 +34,7 @@ class SongEffects(semitones: Int, speed: Int, click: Click? = null) {
     /** Prepara para PCM de 16 bits e devolve quantos canais saem; a taxa não muda. */
     fun configure(sampleRate: Int, channels: Int): Int {
         var format = AudioProcessor.AudioFormat(sampleRate, channels, C.ENCODING_PCM_16BIT)
-        chain = listOfNotNull(clicker, sonic).filter { p ->
+        chain = listOfNotNull(equalizer, clicker, sonic).filter { p ->
             val out = p.configure(format)
             p.isActive.also { if (it) format = out }
         }

@@ -35,6 +35,7 @@ _Estas são recomendações para manter a construção organizada, não obrigaç
 | 18 | Editar o BPM | Slice 8 | done |
 | 19 | Escolher onde há fade | Slice 8 | done |
 | 20 | Compartilhar músicas | Slice 9 | in-progress |
+| 21 | Equalizador | Slice 10 | in-progress |
 
 ## Base
 
@@ -205,6 +206,23 @@ code in `ui/ShareUi.kt`, `ui/Screens.kt`
 - [x] Build it: `/develop compartilhar músicas`
 - [ ] Verify it no celular: `/check verify compartilhar músicas`
   - Roteiro: compartilhar uma e várias músicas (MP3 e M4A juntos) pela aba *Músicas* e por uma lista, abrindo o arquivo recebido; marcar músicas de duas buscas diferentes; *Marcar todas* com e sem busca; cancelar a tela de apps (a seleção continua); sair da seleção pelo ✕ e pelo voltar; numa lista, uma música repetida (vai uma vez só) e uma apagada do celular (fica de fora, com aviso); todas as músicas de uma vez (no máximo um aviso, sem fechar o app); e tudo isso com música tocando. Os erros saem no logcat (`Share`).
+
+## Slice 10: Equalizador
+
+### 21. Equalizador · in-progress
+Uma aba própria, *Equalizador*, ao lado de *Avançado*, para escolher um preset pronto ou ajustar o som ao gosto e guardar o resultado. É a próxima a construir, antes do `/develop` da 15.
+**Done when:** escolher um preset e mexer nos ajustes tocando muda o som na hora, sem corte, estalo, volume saltando nem distorção; o som não muda de um deck para o outro no crossfade; os ajustes continuam salvos depois de fechar o app; e desligado o som é igual ao de hoje.
+spec [0002](../specs/0002-equalizador/index.md)
+code in `player/EqRules.kt`, `player/EqProcessor.kt`, `player/Equalizer.kt`, `ui/EqualizerScreen.kt`
+- [x] Design it (spec): `/architect equalizador`
+- [x] Build it: `/develop equalizador`
+  - [x] Som certo no PC (`EqRules`, `EqProcessor`) e testes: AC-1 a AC-5
+  - [x] Ajuste salvo e filtros nos dois decks, com o click de fora: AC-3, AC-6, AC-9, AC-13, AC-14
+  - [x] Aba *Equalizador* com presets prontos e sliders, e ícone no painel: AC-7, AC-8, AC-9, AC-12, AC-13, AC-15
+  - [x] Presets seus: salvar, atualizar, renomear e excluir: AC-10, AC-11, AC-14
+  - [x] Exportar com o equalizador: AC-16
+- [ ] Verify it no celular: `/check verify equalizador`
+  - Roteiro: o que está no fim do `## Build plan` do spec.
 
 ## Deferred
 Fora desta passada, guardados para o plano continuar honesto.

@@ -1,6 +1,10 @@
 package com.nico.padplayer.trim
 
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
 import com.nico.padplayer.player.ClickProcessor
+import com.nico.padplayer.player.EqProcessor
+import com.nico.padplayer.player.EqRules
 import com.nico.padplayer.player.Metronome
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -123,5 +127,42 @@ class SongEffectsTest {
         assertEquals("Música (Tom -1, Click)", exportName("Música", -1, 100, click = true))
         assertEquals("Música", exportName("Música", 0, 100, click = false))
         assertTrue(exportChanges(0, 100, click = false).isEmpty())
+        assertEquals("Música (Tom +2, Click, EQ)", exportName("Música", 2, 100, click = true, eq = true))
+        // Só o equalizador já basta para exportar
+        assertEquals(listOf("EQ"), exportChanges(0, 100, click = false, eq = true))
+    }
+
+    private val bass = EqRules.builtIn("bass")!!.gains
+
+    @Test
+    fun `equalizador na exportacao soa como o processador sozinho`() {
+        val pcm = sine(80.0, 1.0)
+        val fx = SongEffects(0, 100, eq = bass)
+        assertEquals(1, fx.configure(rate, 1))
+        val expected = EqProcessor(fixed = bass).let { p ->
+            p.configure(AudioProcessor.AudioFormat(rate, 1, C.ENCODING_PCM_16BIT))
+            p.flush()
+            val buf = ByteBuffer.allocate(pcm.size * 2).order(ByteOrder.nativeOrder())
+            pcm.forEach { buf.putShort(it) }
+            buf.flip()
+            p.queueInput(buf)
+            val o = p.output.asShortBuffer()
+            ShortArray(o.remaining()) { o.get() }
+        }
+        assertArrayEquals(expected, render(fx, pcm, 1))
+    }
+
+    @Test
+    fun `com equalizador, o click sai igual`() {
+        val click = SongEffects.Click(ClickProcessor.Grid(120.0, 100.0), ClickProcessor.Mix(0.3f, Metronome.Output.BOTH))
+        val pcm = sine(100.0, 2.0).map { (it / 4).toShort() }.toShortArray()
+        val withBoth = SongEffects(0, 100, click, bass).also { it.configure(rate, 1) }.let { render(it, pcm, 1) }
+        val onlyEq = SongEffects(0, 100, eq = bass).also { it.configure(rate, 1) }.let { render(it, pcm, 1) }
+        val onlyClick = SongEffects(0, 100, click).also { it.configure(rate, 1) }
+            .let { render(it, ShortArray(pcm.size), 1) }
+        for (i in withBoth.indices) {
+            val d = withBoth[i] - onlyEq[i / 2]
+            assertTrue("amostra $i", abs(d - onlyClick[i]) <= 1)
+        }
     }
 }

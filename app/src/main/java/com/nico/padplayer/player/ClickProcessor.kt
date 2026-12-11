@@ -134,10 +134,15 @@ class ClickProcessor(private val fixed: Mix? = null) : BaseAudioProcessor() {
 
 /**
  * Passa ao [ClickProcessor] o ponto da música de cada pedaço de áudio. O ExoPlayer soma a cada música
- * um deslocamento ao tempo dos pedaços; [setOutputStreamOffsetUs] diz qual é.
+ * um deslocamento ao tempo dos pedaços; [setOutputStreamOffsetUs] diz qual é. No flush (música nova ou
+ * avanço), avisa o [EqProcessor].
  */
 @OptIn(UnstableApi::class)
-private class ClickSink(sink: AudioSink, private val click: ClickProcessor) : ForwardingAudioSink(sink) {
+private class ClickSink(
+    sink: AudioSink,
+    private val click: ClickProcessor,
+    private val eq: EqProcessor,
+) : ForwardingAudioSink(sink) {
     private var offsetUs = 0L
     private var lastBuffer: ByteBuffer? = null
     private var lastTimeUs = C.TIME_UNSET
@@ -158,21 +163,31 @@ private class ClickSink(sink: AudioSink, private val click: ClickProcessor) : Fo
     }
 
     override fun flush() {
+        // Música nova ou avanço: o equalizador recomeça direto na curva atual (sem os ganhos de antes)
+        eq.discontinuity()
         lastBuffer = null
         lastTimeUs = C.TIME_UNSET
         super.flush()
     }
 
     override fun reset() {
+        eq.discontinuity()
         lastBuffer = null
         lastTimeUs = C.TIME_UNSET
         super.reset()
     }
 }
 
-/** Renderers padrão, com o [ClickProcessor] no caminho do áudio. */
+/**
+ * Renderers padrão, com o [EqProcessor] e depois o [ClickProcessor] no caminho do áudio: o click fica
+ * fora do equalizador.
+ */
 @OptIn(UnstableApi::class)
-class ClickRenderersFactory(context: Context, private val click: ClickProcessor) : DefaultRenderersFactory(context) {
+class ClickRenderersFactory(
+    context: Context,
+    private val eq: EqProcessor,
+    private val click: ClickProcessor,
+) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,
@@ -181,8 +196,9 @@ class ClickRenderersFactory(context: Context, private val click: ClickProcessor)
         DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf(click))
+            .setAudioProcessors(arrayOf(eq, click))
             .build(),
         click,
+        eq,
     )
 }

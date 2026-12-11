@@ -47,6 +47,7 @@ arquivos **MP3 que já estão no celular**, baixa áudio do YouTube e permite mo
 - **Cortar música** (botão ✂ no topo): salva um trecho como música nova, sem mexer no original
 - **Aba Avançado**: seções da música (pular e repetir trechos), mudar o tom e a velocidade, detectar BPM e tom,
   click e contagem, e exportar a faixa alterada (veja abaixo)
+- **Aba Equalizador**: 10 faixas, presets prontos e os seus, para o app todo (veja abaixo)
 
 ## Avançado
 
@@ -96,8 +97,27 @@ as listas e na aba *Músicas*.
     músicas gravadas sem click (ao vivo), o andamento varia e o click pode se afastar das batidas
 - **Exportar faixa**: salva a música inteira como uma música nova (M4A) em `Music/PlayerAll`, com o tom e a velocidade
   escolhidos e, se quiser, com o click gravado junto (*Incluir o click*, no volume e na saída escolhidos; começa
-  sempre desligado). O nome sugerido diz o que mudou, ex.: *Música (Tom +2, Vel. 90%)*. O original não muda, e a
+  sempre desligado) e com o equalizador (*Incluir o equalizador*, quando ele está ligado; também começa desligado e
+  basta sozinho para exportar). O nome sugerido diz o que mudou, ex.: *Música (Tom +2, Vel. 90%, EQ)*. O original não muda, e a
   faixa nova começa sem seções nem BPM. Pode ser feito com música tocando; no fim, dá para adicioná-la a uma lista
+
+## Equalizador
+
+Aba própria, ao lado de *Avançado*. Um ajuste só para o app todo, que vale nas duas faixas do crossfade e continua
+salvo ao fechar o app.
+
+- **Equalizador** (chave): ligado, o som muda em até 1 s, sem corte nem estalo. Desligado, o som é igual ao de
+  sempre, e dá para preparar o ajuste antes (o som só muda ao ligar). Com ele ligado, o painel do player mostra o
+  ícone do equalizador
+- **Presets**: *Normal*, os seus e os prontos (*Mais grave*, *Mais agudo*, *Grave e agudo*, *Rock*, *Pop*,
+  *Acústico*, *Eletrônico*). Trocar de preset com um ajuste não salvo mostra *Desfazer*
+- **10 faixas** (31 Hz a 16 kHz), de −12 a +12 dB: arraste o slider (ele anda a partir do valor atual) ou toque nele
+  e use − e +. Mexer numa faixa não altera o preset: aparece *Alterado*
+- **Salvar como**, **Atualizar** (grava no preset seu em uso) e, no menu ⋮, **Renomear** e **Excluir**
+- **Volume geral**: quando uma faixa é reforçada, o volume desce o bastante para não distorcer, e a aba mostra
+  quanto (ex.: *−6,5 dB*). Com reforços fortes, compense no volume ou na mesa
+- O click e a contagem não passam pelo equalizador. Para gravar o som equalizado num arquivo, use *Incluir o
+  equalizador* em *Exportar faixa* (aba *Avançado*)
 
 ## Cortar música
 
@@ -158,6 +178,7 @@ app/src/main/java/com/nico/padplayer/
 ├── analysis/              detecção de BPM, batidas e tom
 ├── player/PlayerEngine.kt    motor com 2 players: fade, crossfade, loop
 ├── player/ClickProcessor.kt  click somado ao som de cada player; CountIn.kt: contagem
+├── player/EqProcessor.kt     equalizador de cada player (antes do click); Equalizer.kt: ajuste e presets
 ├── player/PlayerService.kt   serviço em primeiro plano + notificação
 └── ui/                    telas (Jetpack Compose)
 ```

@@ -156,7 +156,9 @@ object PlayerEngine {
 
         decks = Array(2) { i ->
             val click = ClickProcessor()
-            val p = ExoPlayer.Builder(app, ClickRenderersFactory(app, click))
+            // Um equalizador por deck, os dois lendo a mesma curva de Equalizer
+            val eq = EqProcessor()
+            val p = ExoPlayer.Builder(app, ClickRenderersFactory(app, eq, click))
                 .setMediaSourceFactory(DefaultMediaSourceFactory(app, extractors))
                 .build()
             // Foco de áudio desligado: senão um player pausaria o outro no crossfade.
