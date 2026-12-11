@@ -10,6 +10,10 @@ arquivos **MP3 que já estão no celular**, baixa áudio do YouTube e permite mo
   - **Mudar a ordem**: segure o ícone ☰ da música, arraste e solte na posição desejada
   - **Remover**: toque no ✕ e confirme; o arquivo continua no celular
   - **Remover várias**: segure uma música (ou toque no ícone de seleção no topo), marque as outras e toque em *Remover*
+- **Compartilhar músicas**: na aba *Músicas* ou dentro de uma lista, segure uma música (ou toque no ícone de seleção),
+  marque as outras e toque no ícone de compartilhar: o celular mostra os apps que recebem áudio (WhatsApp, Drive,
+  Bluetooth…). Vai o arquivo original, sem o tom, a velocidade nem o click escolhidos; para enviar com eles, use antes
+  *Exportar faixa* (aba *Avançado*) e compartilhe a faixa nova
 - As listas têm **cópia de segurança automática**: se o arquivo se corromper, o app recupera a versão anterior
 - **Pausar com fade-out** e **voltar a tocar com fade-in**
 - **Próximo/anterior com crossfade**: a música nova entra enquanto a atual sai, sem buraco no som

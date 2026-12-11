@@ -30,10 +30,11 @@ _Estas são recomendações para manter a construção organizada, não obrigaç
 | 13 | Detecção de BPM e tom | Slice 6 | done |
 | 14 | Click e contagem | Slice 6 | done |
 | 15 | Mais testes automatizados | Slice 7 | in-progress |
-| 16 | Próxima durante o crossfade sem corte seco | Slice 7 | planned |
-| 17 | Exportar a faixa alterada | Slice 8 | in-progress |
-| 18 | Editar o BPM | Slice 8 | in-progress |
-| 19 | Escolher onde há fade | Slice 8 | in-progress |
+| 16 | Próxima durante o crossfade sem corte seco | Slice 7 | in-progress |
+| 17 | Exportar a faixa alterada | Slice 8 | done |
+| 18 | Editar o BPM | Slice 8 | done |
+| 19 | Escolher onde há fade | Slice 8 | done |
+| 20 | Compartilhar músicas | Slice 9 | in-progress |
 
 ## Base
 
@@ -161,37 +162,49 @@ spec [0001](../specs/0001-testes-motor-listas.md)
 - [ ] Verify it no celular: `/check verify mais testes automatizados`
   - Roteiro: o roteiro curto do passo 10 do `## Build plan` do spec, antes do push da refatoração.
 
-### 16. Próxima durante o crossfade sem corte seco · planned
-from spec 0001. Apertar "próxima" ou "anterior" durante um crossfade corta seco a música que ainda está saindo, porque `switchTo()` para o deck inativo sem fade (só o seek tem a saída rápida).
-**Done when:** o teste `@Ignore` desse caso, escrito na funcionalidade 15, passa sem o `@Ignore`, e no celular a música que sai some em fade.
-- [ ] Fix it: `/debug próxima durante o crossfade`
+### 16. Próxima durante o crossfade sem corte seco · in-progress
+from spec 0001. Apertar "próxima" ou "anterior" durante um crossfade cortava seco a música que ainda estava saindo, porque `switchTo()` parava o deck inativo sem fade (só o seek tinha a saída rápida). Corrigido antes da funcionalidade 15: o teste desse caso entra lá já sem `@Ignore`.
+**Done when:** no celular a música que sai some em fade, e o teste desse caso, escrito na funcionalidade 15, passa.
+code in `player/PlayerEngine.kt`
+- [x] Fix it: `/debug próxima durante o crossfade`
 - [ ] Verify it no celular: `/check verify próxima durante o crossfade`
+  - Roteiro (com fade de 8 s ou mais): no meio do crossfade, próxima, anterior e tocar outra da lista (a que sai some em fade, sem corte); próxima várias vezes seguidas (só a última pedida entra); próxima e logo pausar (nada volta a tocar sozinho) ou parar; arrastar a barra de tempo no meio do crossfade; próxima para uma música que não abre (a atual continua); e *Seguir lista* passando sozinho.
 
 ## Slice 8: Faixa alterada e fades
 
-### 17. Exportar a faixa alterada · in-progress
+### 17. Exportar a faixa alterada · done
 Salvar a música inteira como música nova (M4A) com o tom e a velocidade escolhidos e, opcionalmente, com o click, sem tocar no original.
 **Done when:** a faixa exportada soa igual ao que o app toca com os mesmos ajustes, do começo ao fim, e exportar com música tocando não engasga o som.
 code in `trim/SongEffects.kt`, `trim/`, `ui/AdvancedScreen.kt`
 - [x] Build it: `/develop exportar a faixa alterada`
-- [ ] Verify it no celular: `/check verify exportar a faixa alterada`
+- [x] Verify it no celular: `/check verify exportar a faixa alterada`
   - Roteiro: exportar um MP3 e um M4A só com o tom, só com a velocidade e com os dois; conferir o começo e o fim (nada cortado), a duração e o nome; com o click, conferir que ele cai nas batidas do começo ao fim e a saída num lado só; uma música em mono; cancelar no meio; exportar com outra música tocando (sem engasgo); adicionar à lista pelo aviso; o tempo que leva numa música de 5 min e, se possível, um Android 8 ou 9 (permissão para gravar). Os erros saem no logcat (`Trimmer`).
 
-### 18. Editar o BPM · in-progress
+### 18. Editar o BPM · done
 Digitar o BPM certo depois da análise automática, inclusive numa música *Sem pulso claro*.
 **Done when:** o BPM digitado fica salvo para a música e o click e a contagem passam a segui-lo na hora.
 code in `analysis/SongAnalysis.kt`, `ui/AdvancedScreen.kt`
 - [x] Build it: `/develop editar o BPM`
-- [ ] Verify it no celular: `/check verify editar o BPM`
+- [x] Verify it no celular: `/check verify editar o BPM`
   - Roteiro: digitar com vírgula e sem, um valor fora dos limites (não salva), mudar com o click tocando, uma música *Sem pulso claro*, fechar e abrir o app (continua salvo) e *Detectar de novo* (volta ao automático).
 
-### 19. Escolher onde há fade · in-progress
+### 19. Escolher onde há fade · done
 Ligar ou desligar, nas configurações, o *Fade ao pausar* e o *Fade ao avançar*, um independente do outro.
 **Done when:** cada combinação vale na hora, sem estalo com o fade desligado, e *Seguir lista* passa para a próxima em todas elas.
 code in `player/PlayerEngine.kt`, `ui/PlayerPanel.kt`
 - [x] Build it: `/develop escolher onde há fade`
-- [ ] Verify it no celular: `/check verify escolher onde há fade`
+- [x] Verify it no celular: `/check verify escolher onde há fade`
   - Roteiro: nas quatro combinações, pausar, voltar a tocar, próxima, anterior e tocar outra da lista (sem estalo quando desligado); pausar sem fade no meio de um crossfade (as duas param); *Seguir lista* sem fade até a troca automática, também com a tela apagada (a pausa entre as músicas é aceitável?); a barra de tempo e *Parar* como antes; fechar e abrir o app (continua salvo).
+
+## Slice 9: Compartilhar
+
+### 20. Compartilhar músicas · in-progress
+Selecionar uma ou várias músicas, na aba *Músicas* ou numa lista, e enviar os arquivos por outro app do celular.
+**Done when:** uma e várias músicas chegam inteiras pelo WhatsApp e por outro app, e compartilhar com música tocando não atrapalha o som.
+code in `ui/ShareUi.kt`, `ui/Screens.kt`
+- [x] Build it: `/develop compartilhar músicas`
+- [ ] Verify it no celular: `/check verify compartilhar músicas`
+  - Roteiro: compartilhar uma e várias músicas (MP3 e M4A juntos) pela aba *Músicas* e por uma lista, abrindo o arquivo recebido; marcar músicas de duas buscas diferentes; *Marcar todas* com e sem busca; cancelar a tela de apps (a seleção continua); sair da seleção pelo ✕ e pelo voltar; numa lista, uma música repetida (vai uma vez só) e uma apagada do celular (fica de fora, com aviso); todas as músicas de uma vez (no máximo um aviso, sem fechar o app); e tudo isso com música tocando. Os erros saem no logcat (`Share`).
 
 ## Deferred
 Fora desta passada, guardados para o plano continuar honesto.

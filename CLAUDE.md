@@ -60,6 +60,8 @@ e chama funções deles. Não há ViewModel, injeção de dependência nem banco
   em `.bak`; arquivo ilegível é guardado como `.danificado-…`, nunca sobrescrito.
 - `PlaylistRows`: chave de cada linha da lista (a mesma música pode se repetir); seleção, remoção e arraste
   usam a chave, não a posição. `ui/DragReorder` só muda o que é mostrado; a ordem é gravada ao soltar.
+- `ui/ShareUi`: `shareTracks()` entrega a outro app as URIs do MediaStore (o arquivo original, sem tom nem velocidade).
+  Pode falhar com arquivo apagado ou músicas demais: a exceção é tratada ali.
 - `download/`: `Downloader` é a fila (um por vez) e expõe o estado; `DownloadService` só mantém o app vivo
   e notifica. `YtDlp` executa o yt-dlp (Python, em outro processo) e o atualiza uma vez por dia, voltando à
   versão anterior se a nova não abrir. `AudioRemuxer` reempacota o AAC em M4A comum, no lugar do FFmpeg.

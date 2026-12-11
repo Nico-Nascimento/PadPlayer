@@ -32,11 +32,14 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -85,6 +88,7 @@ private const val ALL_SONGS_ID = "__all__"
 
 @Composable
 fun SongsScreen() {
+    val context = LocalContext.current
     val tracks by Library.tracks.collectAsState()
     val loading by Library.loading.collectAsState()
     val loaded by Library.loaded.collectAsState()
@@ -94,8 +98,47 @@ fun SongsScreen() {
 
     val filtered = remember(tracks, query) { filterTracks(tracks, query) }
 
+    // Músicas marcadas, pelo ID. Mudar a busca não desmarca: dá para juntar músicas de buscas diferentes
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(emptySet<Long>()) }
+    val chosen = remember(tracks, selected) { tracks.filter { it.id in selected } }
+
+    fun startSelecting(vararg ids: Long) {
+        selected = ids.toSet()
+        selecting = true
+    }
+
+    BackHandler(enabled = selecting) { selecting = false }
+
     Column(Modifier.fillMaxSize()) {
         SearchField(query) { query = it }
+        if (selecting) {
+            SelectionBar(
+                count = chosen.size,
+                allSelected = filtered.isNotEmpty() && filtered.all { it.id in selected },
+                onToggleAll = { all ->
+                    val ids = filtered.map { it.id }.toSet()
+                    selected = if (all) selected + ids else selected - ids
+                },
+                onClose = { selecting = false },
+                onShare = { shareTracks(context, chosen) },
+            )
+        } else if (filtered.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "${filtered.size} música(s)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { startSelecting() }) {
+                    Icon(Icons.Default.Checklist, "Selecionar músicas")
+                }
+            }
+        }
         when {
             !loaded && loading -> CenterBox { CircularProgressIndicator() }
             tracks.isEmpty() -> EmptyMessage(
@@ -103,21 +146,21 @@ fun SongsScreen() {
             )
             filtered.isEmpty() -> EmptyMessage("Nada encontrado para \"$query\".")
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                item {
-                    Text(
-                        "${filtered.size} música(s)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
                 itemsIndexed(filtered, key = { _, t -> t.id }) { i, t ->
                     TrackRow(
                         track = t,
                         playing = st.current?.id == t.id,
-                        onClick = { PlayerEngine.playQueue(filtered, i, ALL_SONGS_ID, "Todas as músicas") },
+                        checked = if (selecting) t.id in selected else null,
+                        onLongClick = if (selecting) null else ({ startSelecting(t.id) }),
+                        onClick = {
+                            if (selecting) {
+                                selected = if (t.id in selected) selected - t.id else selected + t.id
+                            } else {
+                                PlayerEngine.playQueue(filtered, i, ALL_SONGS_ID, "Todas as músicas")
+                            }
+                        },
                     ) {
-                        IconButton(onClick = { addTarget = t }) {
+                        if (!selecting) IconButton(onClick = { addTarget = t }) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistAdd, "Adicionar à lista")
                         }
                     }
@@ -127,6 +170,36 @@ fun SongsScreen() {
     }
 
     addTarget?.let { t -> AddToPlaylistDialog(listOf(t)) { addTarget = null } }
+}
+
+/** Barra do modo de seleção da aba Músicas. */
+@Composable
+private fun SelectionBar(
+    count: Int,
+    allSelected: Boolean,
+    onToggleAll: (Boolean) -> Unit,
+    onClose: () -> Unit,
+    onShare: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Cancelar seleção") }
+        Text(
+            "$count selecionada(s)",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        IconButton(onClick = { onToggleAll(!allSelected) }) {
+            if (allSelected) Icon(Icons.Default.Deselect, "Desmarcar todas")
+            else Icon(Icons.Default.SelectAll, "Marcar todas")
+        }
+        IconButton(onClick = onShare, enabled = count > 0) { Icon(Icons.Default.Share, "Compartilhar") }
+    }
 }
 
 internal fun filterTracks(tracks: List<Track>, query: String): List<Track> =
@@ -281,10 +354,12 @@ fun PlaylistsScreen() {
 
 @Composable
 private fun PlaylistDetail(pl: Playlist, onBack: () -> Unit) {
+    val context = LocalContext.current
     val st by PlayerEngine.state.collectAsState()
     val library by Library.tracks.collectAsState()
     val loaded by Library.loaded.collectAsState()
     val libraryIds = remember(library) { library.map { it.id }.toHashSet() }
+    fun isMissing(t: Track) = loaded && library.isNotEmpty() && t.id !in libraryIds
 
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -331,7 +406,14 @@ private fun PlaylistDetail(pl: Playlist, onBack: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!selecting) {
+            if (selecting) {
+                IconButton(
+                    onClick = {
+                        shareTracks(context, rows.filter { it.key in chosen }.map { it.track }, ::isMissing)
+                    },
+                    enabled = chosen.isNotEmpty(),
+                ) { Icon(Icons.Default.Share, "Compartilhar") }
+            } else {
                 IconButton(onClick = { startSelecting() }, enabled = rows.isNotEmpty()) {
                     Icon(Icons.Default.Checklist, "Selecionar músicas")
                 }
@@ -401,7 +483,7 @@ private fun PlaylistDetail(pl: Playlist, onBack: () -> Unit) {
                         } else {
                             Modifier.animateItem()
                         },
-                        missing = loaded && library.isNotEmpty() && t.id !in libraryIds,
+                        missing = isMissing(t),
                         checked = if (selecting) row.key in selected else null,
                         onLongClick = if (selecting) null else ({ if (drag.key == null) startSelecting(row.key) }),
                         onClick = {
