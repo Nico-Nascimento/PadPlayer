@@ -23,8 +23,8 @@ class EqProcessorTest {
         Click.setEnabled(false)
     }
 
-    private fun processor(rate: Int, channels: Int, fixed: List<Int>? = null): EqProcessor {
-        val p = EqProcessor(fixed)
+    private fun processor(rate: Int, channels: Int, fixed: List<Int>? = null, protect: Boolean = false): EqProcessor {
+        val p = EqProcessor(fixed, protect)
         val out = p.configure(AudioFormat(rate, channels, C.ENCODING_PCM_16BIT))
         assertEquals(channels, out.channelCount)
         p.flush()
@@ -137,12 +137,12 @@ class EqProcessorTest {
     }
 
     @Test
-    fun `nenhum tom no volume maximo passa do limite`() {
+    fun `com evitar distorcao, nenhum tom no volume maximo passa do limite`() {
         // O plano devolve a entrada como veio (teste da transparência)
         val curves = EqRules.BUILT_IN.map { it.gains }.filter { g -> g.any { it != 0 } } + listOf(List(10) { 12 })
         for (rate in listOf(44_100, 48_000)) {
             for (gains in curves) {
-                val p = processor(rate, 1, gains)
+                val p = processor(rate, 1, gains, protect = true)
                 var f = 20.0
                 while (f <= 20_000) {
                     if (f < rate / 2.0) {
@@ -163,6 +163,8 @@ class EqProcessorTest {
         val x = tone(200.0, rate, 3.0, 2, amp = 8000.0)
         val p = processor(rate, 2)
         Equalizer.select("rock")
+        // Com o volume compensado: sem ele, o reforço aumenta o sinal de verdade e o salto medido não é estalo
+        Equalizer.setProtect(true)
         val y = run(p, x, 2) { k ->
             when (k) {
                 10 -> Equalizer.setEnabled(true)

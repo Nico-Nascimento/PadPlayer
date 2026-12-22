@@ -81,7 +81,6 @@ private val MIN_SLIDERS_HEIGHT = 160.dp
 @Composable
 fun EqualizerScreen() {
     val s by Equalizer.state.collectAsState()
-    val colors = MaterialTheme.colorScheme
     // Faixa escolhida para − e +: começa em 1 kHz
     var band by rememberSaveable { mutableIntStateOf(EqRules.DEFAULT_BAND) }
     var naming by remember { mutableStateOf<Naming?>(null) }
@@ -132,14 +131,19 @@ fun EqualizerScreen() {
                 Spacer(Modifier.height(8.dp))
                 BandStepper(band, s.gains[band])
                 Spacer(Modifier.height(8.dp))
-                if (s.reductionDb != 0.0) {
-                    Text(
-                        "Volume geral: ${EqRules.reductionLabel(s.reductionDb)} para não distorcer",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.alpha(if (s.enabled) 1f else DIM).padding(bottom = 8.dp),
-                    )
+                Box(Modifier.alpha(if (s.enabled) 1f else DIM)) {
+                    SwitchRow(
+                        "Evitar distorção",
+                        s.protect,
+                        when {
+                            !s.protect -> "Desligado: o volume não muda; reforços fortes podem distorcer."
+                            s.reductionDb != 0.0 ->
+                                "Volume geral: ${EqRules.reductionLabel(s.reductionDb)} para não distorcer."
+                            else -> "O volume geral desce quando uma faixa é reforçada."
+                        },
+                    ) { Equalizer.setProtect(it) }
                 }
+                Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),

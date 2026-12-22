@@ -34,9 +34,25 @@ class EqualizerTest {
         assertTrue(Equalizer.curve === EqRules.FLAT)
         Equalizer.setEnabled(true)
         assertFalse(Equalizer.curve.isFlat)
-        assertEquals(s.reductionDb, Equalizer.curve.reductionDb, 0.0)
         Equalizer.setEnabled(false)
         assertTrue(Equalizer.curve === EqRules.FLAT)
+    }
+
+    @Test
+    fun `evitar distorcao comeca desligado e muda a curva`() {
+        Equalizer.setEnabled(true)
+        Equalizer.select("bass")
+        assertFalse(s.protect)
+        assertTrue(s.reductionDb < 0.0)
+        assertEquals(0.0, Equalizer.curve.reductionDb, 0.0)
+        Equalizer.setProtect(true)
+        assertEquals(s.reductionDb, Equalizer.curve.reductionDb, 0.0)
+        // Desligado, ligar a proteção só prepara
+        Equalizer.setEnabled(false)
+        assertTrue(Equalizer.curve === EqRules.FLAT)
+        Equalizer.setEnabled(true)
+        Equalizer.setProtect(false)
+        assertEquals(0.0, Equalizer.curve.reductionDb, 0.0)
     }
 
     @Test

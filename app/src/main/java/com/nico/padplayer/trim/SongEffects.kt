@@ -16,14 +16,21 @@ import java.nio.ByteBuffer
  * player (equalizador, click e depois o Sonic): o arquivo soa como no app. Serve para uma exportação só.
  *
  * [eq] são os ganhos do equalizador no momento em que o nome foi confirmado; null não equaliza.
+ * [eqProtect] é o *Evitar distorção* do mesmo momento.
  *
  * O click conta as amostras desde o começo do arquivo, como a análise que achou as batidas.
  */
 @OptIn(UnstableApi::class)
-class SongEffects(semitones: Int, speed: Int, click: Click? = null, eq: List<Int>? = null) {
+class SongEffects(
+    semitones: Int,
+    speed: Int,
+    click: Click? = null,
+    eq: List<Int>? = null,
+    eqProtect: Boolean = false,
+) {
     data class Click(val grid: ClickProcessor.Grid, val mix: ClickProcessor.Mix)
 
-    private val equalizer = eq?.let { EqProcessor(fixed = it) }
+    private val equalizer = eq?.let { EqProcessor(fixed = it, protect = eqProtect) }
     private val clicker = click?.let { c -> ClickProcessor(c.mix).apply { grid = c.grid } }
     private val sonic = SonicAudioProcessor().apply {
         setSpeed(Tempo.factor(speed))

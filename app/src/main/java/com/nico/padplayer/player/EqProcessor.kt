@@ -18,12 +18,13 @@ import kotlin.math.roundToLong
  * [TRANSITION_MS], sem estalo. Na curva plana, depois que a memória dos filtros se esvazia, só copia o som.
  * Aceita PCM de 16 bits, mono ou estéreo; outro formato passa direto.
  *
- * [fixed] é para exportar a faixa: a curva fica fixa, sem seguir os ajustes ao vivo.
+ * [fixed] é para exportar a faixa: a curva fica fixa, sem seguir os ajustes ao vivo; [protect] é o
+ * *Evitar distorção* dela.
  */
 @OptIn(UnstableApi::class)
-class EqProcessor(fixed: List<Int>? = null) : BaseAudioProcessor() {
+class EqProcessor(fixed: List<Int>? = null, protect: Boolean = false) : BaseAudioProcessor() {
 
-    private val fixedCurve = fixed?.let { EqRules.curve(it) }
+    private val fixedCurve = fixed?.let { EqRules.curve(it, protect) }
 
     /** Recomeçar direto no alvo, sem passagem: música nova, avanço, outro formato. */
     @Volatile

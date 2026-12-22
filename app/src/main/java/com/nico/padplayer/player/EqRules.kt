@@ -182,9 +182,12 @@ object EqRules {
 
     val FLAT = Curve(FLAT_GAINS, 0.0)
 
-    /** Curva dos ganhos; tudo 0 devolve sempre [FLAT]. */
-    fun curve(gains: List<Int>): Curve =
-        if (gains.all { it == 0 }) FLAT else Curve(gains, reductionDb(gains))
+    /**
+     * Curva dos ganhos; tudo 0 devolve sempre [FLAT]. [protect] = *Evitar distorção*: desce o volume geral
+     * pelo [reductionDb]; desligado, o volume fica como está e um reforço forte pode distorcer.
+     */
+    fun curve(gains: List<Int>, protect: Boolean): Curve =
+        if (gains.all { it == 0 }) FLAT else Curve(gains, if (protect) reductionDb(gains) else 0.0)
 
     // ------------------------------------------------------------------ texto gravado
 
@@ -233,6 +236,7 @@ object EqRules {
     const val KEY_ENABLED = "enabled"
     const val KEY_GAINS = "gains"
     const val KEY_PRESET = "preset"
+    const val KEY_PROTECT = "protect"
     const val KEY_PRESETS = "presets"
     const val KEY_DAMAGED = "presets_danificado"
 
@@ -242,6 +246,8 @@ object EqRules {
      */
     data class Loaded(
         val enabled: Boolean,
+        /** *Evitar distorção*; começa desligado. */
+        val protect: Boolean,
         val gains: List<Int>,
         val presetId: String,
         val custom: List<Preset>,
@@ -251,6 +257,7 @@ object EqRules {
     /** Cada campo ilegível volta ao seu padrão sem afetar os outros. */
     fun load(all: Map<String, *>): Loaded {
         val enabled = all[KEY_ENABLED] as? Boolean ?: false
+        val protect = all[KEY_PROTECT] as? Boolean ?: false
         val gains = parseGains(all[KEY_GAINS] as? String) ?: FLAT_GAINS
         val rawPresets = all[KEY_PRESETS]
         val parsed = when (rawPresets) {
@@ -266,7 +273,7 @@ object EqRules {
                 ?: ""
         }
         val backup = if (parsed.damaged && !all.containsKey(KEY_DAMAGED)) rawPresets.toString() else null
-        return Loaded(enabled, gains, presetId, custom, backup)
+        return Loaded(enabled, protect, gains, presetId, custom, backup)
     }
 
     fun presetsJson(presets: List<Preset>): String {

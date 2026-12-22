@@ -114,8 +114,9 @@ salvo ao fechar o app.
 - **10 faixas** (31 Hz a 16 kHz), de −12 a +12 dB: arraste o slider (ele anda a partir do valor atual) ou toque nele
   e use − e +. Mexer numa faixa não altera o preset: aparece *Alterado*
 - **Salvar como**, **Atualizar** (grava no preset seu em uso) e, no menu ⋮, **Renomear** e **Excluir**
-- **Volume geral**: quando uma faixa é reforçada, o volume desce o bastante para não distorcer, e a aba mostra
-  quanto (ex.: *−6,5 dB*). Com reforços fortes, compense no volume ou na mesa
+- **Evitar distorção** (chave, começa desligada): ligada, quando uma faixa é reforçada o volume geral desce o
+  bastante para não distorcer, e a aba mostra quanto (ex.: *−6,5 dB*); compense no volume ou na mesa. Desligada,
+  o volume não muda, e reforços fortes podem distorcer. Vale também para *Incluir o equalizador* na exportação
 - O click e a contagem não passam pelo equalizador. Para gravar o som equalizado num arquivo, use *Incluir o
   equalizador* em *Exportar faixa* (aba *Avançado*)
 

@@ -62,9 +62,19 @@ class EqRulesTest {
 
     @Test
     fun `curva plana e sempre a mesma referencia`() {
-        assertTrue(EqRules.curve(EqRules.FLAT_GAINS) === EqRules.FLAT)
+        assertTrue(EqRules.curve(EqRules.FLAT_GAINS, protect = true) === EqRules.FLAT)
+        assertTrue(EqRules.curve(EqRules.FLAT_GAINS, protect = false) === EqRules.FLAT)
         assertTrue(EqRules.FLAT.isFlat)
-        assertTrue(!EqRules.curve(EqRules.builtIn("bass")!!.gains).isFlat)
+        assertTrue(!EqRules.curve(EqRules.builtIn("bass")!!.gains, protect = true).isFlat)
+        assertTrue(!EqRules.curve(EqRules.builtIn("bass")!!.gains, protect = false).isFlat)
+    }
+
+    @Test
+    fun `evitar distorcao so desce o volume quando ligado`() {
+        val bass = EqRules.builtIn("bass")!!.gains
+        assertEquals(EqRules.reductionDb(bass), EqRules.curve(bass, protect = true).reductionDb, 0.0)
+        assertTrue(EqRules.curve(bass, protect = true).reductionDb < 0.0)
+        assertEquals(0.0, EqRules.curve(bass, protect = false).reductionDb, 0.0)
     }
 
     @Test
@@ -109,6 +119,10 @@ class EqRulesTest {
         // Nada gravado: o padrão
         val empty = EqRules.load(emptyMap<String, Any>())
         assertEquals(false, empty.enabled)
+        // Evitar distorção começa desligado (também para quem já usava o app antes da chave existir)
+        assertEquals(false, empty.protect)
+        assertEquals(true, EqRules.load(mapOf(EqRules.KEY_PROTECT to true)).protect)
+        assertEquals(false, EqRules.load(mapOf(EqRules.KEY_PROTECT to "sim")).protect)
         assertEquals(EqRules.FLAT_GAINS, empty.gains)
         assertEquals(EqRules.NORMAL_ID, empty.presetId)
         assertNull(empty.backup)

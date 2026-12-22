@@ -244,8 +244,14 @@ private fun ExportCard(track: Track, semitones: Int, speed: Int, analysis: SongA
                     onClick = {
                         naming = false
                         // A curva deste momento, não a de quando o diálogo abriu
-                        val eqGains = Equalizer.state.value.takeIf { withEq && it.audible }?.gains
-                        Trimmer.export(context, track, SongEffects(semitones, speed, click, eqGains), name.trim())
+                        val eqNow = Equalizer.state.value
+                        val eqGains = eqNow.takeIf { withEq && it.audible }?.gains
+                        Trimmer.export(
+                            context,
+                            track,
+                            SongEffects(semitones, speed, click, eqGains, eqNow.protect),
+                            name.trim(),
+                        )
                     },
                     enabled = name.isNotBlank() && working == null,
                 ) { Text("Exportar") }

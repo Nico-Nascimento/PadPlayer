@@ -13,6 +13,9 @@ import java.util.UUID
 data class EqState(
     val enabled: Boolean = false,
     val gains: List<Int> = EqRules.FLAT_GAINS,
+    /** *Evitar distorção*: o volume geral desce pelo [reductionDb]. Começa desligado. */
+    val protect: Boolean = false,
+    /** Quanto o volume desce com [protect] ligado (0 ou negativo). */
     val reductionDb: Double = 0.0,
     /** Preset de origem; "" = ajuste sem nome. */
     val presetId: String = EqRules.NORMAL_ID,
@@ -61,6 +64,7 @@ object Equalizer {
         publish(
             EqState(
                 enabled = loaded.enabled,
+                protect = loaded.protect,
                 gains = loaded.gains,
                 presetId = loaded.presetId,
                 custom = loaded.custom,
@@ -72,6 +76,12 @@ object Equalizer {
         if (_state.value.enabled == on) return
         publish(_state.value.copy(enabled = on))
         prefs?.edit()?.putBoolean(EqRules.KEY_ENABLED, on)?.apply()
+    }
+
+    fun setProtect(on: Boolean) {
+        if (_state.value.protect == on) return
+        publish(_state.value.copy(protect = on))
+        prefs?.edit()?.putBoolean(EqRules.KEY_PROTECT, on)?.apply()
     }
 
     fun setGain(band: Int, db: Int) {
@@ -165,9 +175,9 @@ object Equalizer {
         val old = _state.value
         _state.value = next
         // Só uma mudança no som troca a referência: os decks recomeçam a passagem a cada troca
-        if (next.enabled != old.enabled || next.gains != old.gains) {
-            curve = if (next.enabled && next.gains.any { it != 0 }) EqRules.Curve(next.gains, reduction)
-            else EqRules.FLAT
+        if (next.enabled != old.enabled || next.gains != old.gains || next.protect != old.protect) {
+            curve = if (!next.enabled || next.gains.all { it == 0 }) EqRules.FLAT
+            else EqRules.Curve(next.gains, if (next.protect) reduction else 0.0)
         }
     }
 
