@@ -74,15 +74,24 @@ class EqProcessor(fixed: List<Int>? = null) : BaseAudioProcessor() {
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val bytes = inputBuffer.remaining()
+        // Pedaço vazio (o pipeline passa o EMPTY_BUFFER, que pode ser o próprio buffer de saída ainda
+        // não usado: copiar um buffer nele mesmo lança exceção e parava o player)
+        if (bytes == 0) return
         val out = replaceOutputBuffer(bytes)
         try {
             process(inputBuffer, out)
         } catch (t: Throwable) {
-            // Nunca derruba o som: o resto do pedaço sai como entrou, e o próximo recomeça do alvo
-            out.clear()
-            inputBuffer.position(inputBuffer.limit() - bytes)
-            out.put(inputBuffer)
+            // Nunca derruba o som: o pedaço sai como entrou, e o próximo recomeça do alvo
             restartPending = true
+            try {
+                out.clear()
+                inputBuffer.position(inputBuffer.limit() - bytes)
+                out.put(inputBuffer)
+            } catch (_: Throwable) {
+                // Nem a cópia deu: o pedaço é descartado, mas o player segue
+                out.clear()
+                inputBuffer.position(inputBuffer.limit())
+            }
         }
         out.flip()
     }

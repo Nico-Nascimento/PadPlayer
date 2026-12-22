@@ -64,6 +64,18 @@ class EqProcessorTest {
         return out
     }
 
+    @Test
+    fun `pedaco vazio antes do primeiro som nao derruba o player`() {
+        // O pipeline do ExoPlayer passa o EMPTY_BUFFER quando não há entrada; o buffer de saída do
+        // processador ainda é esse mesmo objeto antes do primeiro pedaço: put nele mesmo lançava exceção
+        for (fixed in listOf(null, listOf(5, 5, 4, 2, 0, 0, 0, 0, 0, 0))) {
+            val p = processor(44_100, 2, fixed)
+            p.queueInput(androidx.media3.common.audio.AudioProcessor.EMPTY_BUFFER)
+            assertEquals(0, p.output.remaining())
+            assertEquals(4, feed(p, shortArrayOf(1, 2, 3, 4)).size)
+        }
+    }
+
     private fun tone(hz: Double, rate: Int, seconds: Double, channels: Int = 1, amp: Double = 3000.0): ShortArray {
         val frames = (rate * seconds).toInt()
         // Entrada suave nos primeiros 20 ms, como numa música
