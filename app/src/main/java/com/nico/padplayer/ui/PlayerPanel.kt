@@ -1,12 +1,10 @@
 package com.nico.padplayer.ui
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,7 +35,7 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -65,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nico.padplayer.data.Settings
 import com.nico.padplayer.data.SongSettings
+import com.nico.padplayer.data.Track
 import com.nico.padplayer.data.formatDuration
 import com.nico.padplayer.player.Click
 import com.nico.padplayer.player.CountIn
@@ -281,7 +281,7 @@ private fun ExpandedPanel(onOpenSettings: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StopButton()
+            ShareButton(st.current)
             ModeButton(
                 icon = Icons.Default.Shuffle,
                 description = if (st.shuffle) "Ordem aleatória ligada" else "Ordem aleatória desligada",
@@ -381,23 +381,16 @@ private fun SlimSlider(
     )
 }
 
-/** Toque = parar com fade. Segurar = parar na hora. */
-@OptIn(ExperimentalFoundationApi::class)
+/** Compartilha o arquivo original da música atual (sem tom nem velocidade); a música continua tocando. */
 @Composable
-private fun StopButton() {
-    Box(
-        Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .combinedClickable(
-                onClick = { PlayerEngine.stopWithFade() },
-                onLongClick = { PlayerEngine.stopNow() },
-                onClickLabel = "Parar com fade",
-                onLongClickLabel = "Parar imediatamente",
-            ),
-        contentAlignment = Alignment.Center,
+private fun ShareButton(track: Track?) {
+    val context = LocalContext.current
+    IconButton(
+        onClick = { track?.let { shareTracks(context, listOf(it)) } },
+        enabled = track != null,
+        modifier = Modifier.size(48.dp),
     ) {
-        Icon(Icons.Default.Stop, "Parar", Modifier.size(28.dp))
+        Icon(Icons.Default.Share, "Compartilhar a música", Modifier.size(26.dp))
     }
 }
 

@@ -25,20 +25,20 @@ arquivos **MP3 que já estão no celular**, baixa áudio do YouTube e permite mo
   - *Repetir música*: loop infinito da mesma música
   - *Seguir lista*: começa o crossfade para o próximo antes do fim
   - *Tocar 1 vez*: para no final
-- **Parar**: toque = para com fade · segurar = corta na hora
+- **Compartilhar** (primeiro botão do player): envia o arquivo original da música atual, sem tom nem velocidade,
+  para outro app (WhatsApp, Drive, Bluetooth…). A música continua tocando
 - Duração do fade ajustável (0,5 s a 15 s)
 - **Escolher onde há fade** (*Configurações*): ligue os dois, um só ou nenhum
   - *Fade ao pausar*: ao pausar e ao voltar a tocar
   - *Fade ao avançar*: ao começar ou trocar de música (próxima, anterior, toque na lista e *Seguir lista*).
     Desligado, em *Seguir lista* a música toca até o fim e a próxima começa em seguida, com uma pausa curtíssima
-  - *Parar* continua com fade (segurar corta na hora), e a barra de tempo continua com o seu crossfade curto
+  - A barra de tempo continua com o seu crossfade curto
 - **Recolher o player**: toque no nome da música (ou na alça acima dele) ou arraste para baixo, e o painel fica
   só com o nome, pequeno, e os botões anterior, tocar/pausar e próximo. Toque ou arraste para cima para abrir de novo
 - **Ordem aleatória** (botão 🔀): vale para próximo/anterior e para *Seguir lista*; toca todas antes de repetir.
   Começa sempre desligada quando o app é iniciado
 - Continua tocando com a tela apagada, com um **player na notificação**: capa, barra de tempo para avançar,
-  ordem aleatória, anterior, tocar/pausar, próximo e o modo *Ao terminar a música*.
-  Para *Parar*, use o botão dentro do app
+  ordem aleatória, anterior, tocar/pausar, próximo e o modo *Ao terminar a música*
 - **Capa na notificação**: a que vem no arquivo ou, nos áudios baixados, a miniatura do vídeo
 - Atende aos botões do fone e de controles Bluetooth (tocar, pausar, próximo, anterior)
 - Pausa sozinho se o cabo P2/fone for desconectado (evita o som sair no alto-falante)
